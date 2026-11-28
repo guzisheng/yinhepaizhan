@@ -1826,6 +1826,29 @@
   // ---------------------------------------------------------------------------
   // 渲染：手牌（扇形）
   // ---------------------------------------------------------------------------
+  // 量一张「真实卡面」的尺寸：CSS 变量可能是 clamp()/calc()，
+  // getComputedStyle 取回来是原样字符串，parseFloat 会得到 NaN。
+  // 结果按视口尺寸缓存，只有窗口变了才重新量。
+  let handSizeCache = null;
+  function measureHandCard(wrap) {
+    let key = '';
+    try { key = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0); } catch (e) { key = ''; }
+    if (handSizeCache && handSizeCache.key === key) return handSizeCache;
+    const fallback = { w: 128, key: key };
+    let size = fallback;
+    try {
+      const probe = document.createElement('div');
+      probe.className = 'card';
+      probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none';
+      wrap.appendChild(probe);
+      const r = probe.getBoundingClientRect();
+      wrap.removeChild(probe);
+      if (r && r.width > 20) size = { w: r.width, key: key };
+    } catch (e) { size = fallback; }
+    handSizeCache = size;
+    return size;
+  }
+
   function renderHand() {
     const wrap = $('hand');
     wrap.innerHTML = '';
@@ -1835,17 +1858,30 @@
 
     // 右侧留出「结束回合」按钮的位置，手牌在剩下的区域里居中
     const fullW = wrap.clientWidth || 900;
-    const width = Math.max(320, fullW - 150);
-    const cardW = 128;
+    // 卡宽不能写死：手牌尺寸跟着 CSS 变量走（手机横屏只有桌面的六成），
+    // 而 --hand-w 可能是 clamp()/calc()，字符串解析不可靠，直接量一张真实卡面。
+    const size = measureHandCard(wrap);
+    const cardW = size.w;
+    let reserve = 150;
+    try {
+      const endBox = $('endTurnBtn');
+      if (endBox && endBox.getBoundingClientRect) {
+        const bw = endBox.getBoundingClientRect().width;
+        if (bw > 0) reserve = Math.round(bw) + 22;
+      }
+    } catch (e) { /* 测试环境没有布局信息时用默认值 */ }
+    const width = Math.max(240, fullW - reserve);
     // 手牌默认平铺（只留一点点重叠），空间不够时才压缩
-    const maxSpread = 124;
+    const maxSpread = Math.max(48, cardW - 4);
     const spread = n > 1
-      ? Math.min(maxSpread, (width - cardW - 60) / (n - 1))
+      ? Math.min(maxSpread, (width - cardW - 40) / (n - 1))
       : 0;
     const totalW = cardW + spread * (n - 1);
     const startX = (width - totalW) / 2;
     const mid = (n - 1) / 2;
-    const maxRot = 4.2;
+    // 手机横屏的卡只有 70-90px 宽，扇得太开两端的角会顶到上面的信息栏
+    const maxRot = cardW < 100 ? 2.2 : 4.2;
+    if (window.__handDbg) window.__handDbg({ n: n, fullW: fullW, reserve: reserve, width: width, cardW: cardW, spread: spread });
 
     hand.forEach(function (card, i) {
       const playable = isMyTurn() && E.canPlay(state, PLAYER, card.uid);
@@ -1867,7 +1903,7 @@
       const offset = i - mid;
       const rot = Math.max(-maxRot * 2, Math.min(maxRot * 2, offset * maxRot));
       // 扇形：两端略微下沉，中间最高（下沉幅度收窄，避免卡面底部被裁）
-      const lift = -Math.abs(offset) * Math.min(5, 20 / n);
+      const lift = -Math.abs(offset) * Math.min(cardW < 100 ? 3 : 5, 20 / n);
       el.style.transform = 'translateY(' + lift.toFixed(1) + 'px) rotate(' + rot.toFixed(2) + 'deg)';
       el.style.zIndex = String(10 + i);
 
@@ -3142,7 +3178,7 @@
     if (typeof location !== 'undefined') {
       const q = location.search || '';
       // 注意替代顺序：decksave 必须排在 deck 前面，否则会被 deck 抢先匹配
-      const dm = /[?&]demo=(deckpick|decksave|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
+      const dm = /[?&]demo=(deckpick|decksave|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
       // ?demo=decksave：自动组满 40 张 → 点「完成」→ 重开编辑器，把结果写进 document.title。
       // 用于在真实浏览器里验证牌组保存链路（UI 层唯一会写 localStorage 的地方）。
       if (dm && dm[1] === 'decksave') {
@@ -3284,6 +3320,85 @@
           return;
         }
         // ?demo=pilefx：轮播牌组区相关的五类动画，方便截图验证
+        // ?demo=measure：把各区块实际高度写进 title，用于排查小屏挤压（不改变画面）
+        if (kind === 'measure') {
+          // 先铺一点战场内容，量出来的才是「有牌时」的真实占位
+          try {
+            const me = state.players[PLAYER];
+            const foe = state.players[ENEMY];
+            me.field.length = 0;
+            foe.field.length = 0;
+            for (let i = 0; i < 5; i++) {
+              me.field.push(E.makeCard('neutral_scout'));
+              if (i < 3) foe.field.push(E.makeCard('neutral_scout'));
+            }
+          } catch (e) { /* 仅调试 */ }
+          window.__handDbg = function (v) { window.__handInfo = v; };
+          render();
+          try {
+            const box = function (sel) {
+              const el = document.querySelector(sel);
+              if (!el) return null;
+              const r = el.getBoundingClientRect();
+              return { h: Math.round(r.height), w: Math.round(r.width) };
+            };
+            const pick = function (sel) {
+              const b = box(sel);
+              return b ? b.h : -1;
+            };
+            const lane = box('#allyLane');
+            const slot = box('#allyLane .slot');
+            const fieldCard = box('#allyLane .card');
+            // 手牌是否互相压住：取相邻两张的横向间距
+            const hc = document.querySelectorAll('#hand .card');
+            let gaps = [];
+            for (let i = 1; i < hc.length; i++) {
+              const a = hc[i - 1].getBoundingClientRect();
+              const b = hc[i].getBoundingClientRect();
+              gaps.push(Math.round(b.left - a.left));
+            }
+            const top = function (sel) {
+              const el = document.querySelector(sel);
+              if (!el) return '-';
+              const r = el.getBoundingClientRect();
+              return Math.round(r.top) + '..' + Math.round(r.bottom);
+            };
+            // 阵营栏子项是否互相压住：按 left 排序后逐对比较
+            let barRep = [];
+            try {
+              const kids = document.querySelectorAll('#enemyBar > *');
+              const list = [];
+              for (let i = 0; i < kids.length; i++) {
+                const r = kids[i].getBoundingClientRect();
+                if (r.width > 0) list.push({ n: kids[i].className || kids[i].id, l: r.left, r: r.right });
+              }
+              list.sort(function (a, b) { return a.l - b.l; });
+              for (let i = 1; i < list.length; i++) {
+                const ov = Math.round(list[i - 1].r - list[i].l);
+                if (ov > 1) barRep.push(list[i - 1].n + '×' + list[i].n + '=' + ov);
+              }
+            } catch (e) { /* 仅调试 */ }
+            document.title = 'MEASURE| vw=' + window.innerWidth + ' vh=' + window.innerHeight +
+              ' top=' + pick('.topline') +
+              ' bars=' + pick('.bar.ally') + '/' + pick('.bar.enemy') +
+              ' lane=' + (lane ? lane.w + 'x' + lane.h : '-') +
+              ' slot=' + (slot ? slot.w + 'x' + slot.h : '-') +
+              ' fcard=' + (fieldCard ? fieldCard.w + 'x' + fieldCard.h : '-') +
+              ' hint=' + pick('.hintbar') +
+              ' hand=' + pick('.handzone') +
+              ' handCard=' + (hc[0] ? Math.round(hc[0].getBoundingClientRect().width) : 0) +
+              ' handGap=' + (gaps.length ? gaps.join(',') : '0') +
+              ' stage=' + pick('.stage') +
+              ' Y[top=' + top('.topline') + ' eBar=' + top('.bar.enemy') + ' eLane=' + top('#enemyLane') +
+              ' hint=' + top('.hintbar') + ' aLane=' + top('#allyLane') + ' aBar=' + top('.bar.ally') +
+              ' hand=' + top('.handzone') + ' hcard=' + top('#hand .card') + ']' +
+              ' barOverlap=' + (barRep.length ? barRep.join(' ; ') : 'none') +
+              ' handDbg=' + JSON.stringify(window.__handInfo || {}) +
+              ' wrapScroll=' + (document.querySelector('.wrap') ? document.querySelector('.wrap').scrollHeight : -1) +
+              ' bodyScroll=' + document.body.scrollHeight;
+          } catch (e) { /* 仅调试 */ }
+          return;
+        }
         if (kind === 'pilefx') {
           const side = state.players[PLAYER];
           side.field.length = 0;

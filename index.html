@@ -69,11 +69,16 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    gap: 6px;
     padding: 10px 18px 4px;
     min-height: 0;
   }
-  .half { display: flex; flex-direction: column; gap: 6px; }
+  /* 上下半场各占一半：多出来的纵向空间给战场，而不是变成中间那条空隙 */
+  .half {
+    display: flex; flex-direction: column; gap: 6px;
+    flex: 1 1 0; min-height: 0;
+  }
+  .half > .bar, .half > .forebar { flex: 0 0 auto; }
 
   .bar {
     display: flex; align-items: center; gap: 12px;
@@ -197,20 +202,25 @@
     display: flex;
     gap: 10px;
     justify-content: center;
-    min-height: var(--slot-h);
+    min-height: 0;
   }
   /* 牌组 / 弃牌区：和战场同一行，左右各占一小块，不额外吃纵向空间 */
   .fieldrow {
     display: flex;
-    align-items: flex-end;
+    align-items: stretch;
     gap: 8px;
-    min-height: var(--slot-h);
+    flex: 1 1 auto;
+    min-height: 0;
   }
-  .fieldrow .lane { flex: 1; min-width: 0; }
+  .fieldrow .lane {
+    flex: 1; min-width: 0;
+    align-items: stretch;
+  }
   .pilezone {
     position: relative;
     width: 58px;
-    height: var(--slot-h);
+    align-self: stretch;
+    max-height: var(--slot-h);
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -254,8 +264,13 @@
   .gravezone .pileback.b2 { transform: translate(2px, 2px) rotate(3deg); }
   .gravezone .pileback.b3 { transform: translate(7px, -2px) rotate(12deg); }
   .slot {
-    width: var(--slot-w);
-    height: var(--slot-h);
+    width: auto;
+    height: 100%;
+    max-width: var(--slot-w);
+    max-height: var(--slot-h);
+    /* 卡牌比例固定，尺寸交给「这一行实际有多高」——
+       屏幕矮就整体缩小，绝不溢出到隔壁信息栏上 */
+    aspect-ratio: 112 / 158;
     border-radius: 10px;
     border: 1px solid rgba(110, 150, 215, .1);
     background: linear-gradient(180deg, rgba(60, 100, 170, .05), rgba(10, 16, 30, .2));
@@ -265,6 +280,7 @@
     position: relative;
     flex-shrink: 0;
   }
+  .slot > .card { width: 100%; height: 100%; }
   .slot.occupied { border-color: transparent; background: transparent; }
 
   .card {
@@ -1717,23 +1733,50 @@
   @media (orientation: landscape) and (max-height: 560px) {
     /* 横屏够宽：卡池排成多列，一屏能看到更多牌 */
     .deckdialog .poolgrid {
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      max-height: 46vh; max-height: 46dvh;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      max-height: none;
     }
-    /* 选牌卡放大一点：横屏只看得到两行，不如少两列换清晰度 */
-    .dcrow.deckpick { --slot-w: 84px; --slot-h: 116px; }
-    .dcrow.deckpick .dcptext { font-size: 9px; max-height: 30px; }
+    /* 组牌必须有卡效：竖屏那块把预览藏了，横屏这里按左右两栏恢复回来 */
+    .deckdialog { width: min(1040px, 97vw); max-height: 95dvh; padding: 10px 12px; }
+    .deckhead h2 { font-size: 14px; }
+    .deckhead { padding-bottom: 6px; }
+    .deckhint { font-size: 10px; line-height: 1.5; margin-bottom: 6px; }
+    .deckbody { flex-direction: row; gap: 10px; margin-bottom: 8px; min-height: 0; }
+    .deckdialog .poolgrid { max-height: 56dvh; }
+    .deckpreview {
+      display: flex; width: 196px; max-height: none; gap: 6px;
+      --slot-w: 92px; --slot-h: 128px;
+    }
+    .deckpreview .card { min-height: 128px; padding: 7px 8px 6px; }
+    .deckpreview .card .name { font-size: 12px; padding-left: 18px; }
+    .deckpreview .card .stats { font-size: 13px; padding: 3px 6px 2px; }
+    .deckpreview .card .cost { width: 24px; height: 24px; font-size: 12px; top: -7px; left: -7px; }
+    .deckpreview .pvtext { font-size: 10.5px; line-height: 1.6; }
+    .deckpreview .pvtag { font-size: 9.5px; padding: 1px 6px; }
+    .deckdialog .actions { margin-top: 0; }
+    /* 选牌卡收敛到「两行放得下 + 按钮不用滚」的尺寸：
+       横屏只有 ~370px 高，12 张候选必须一屏能扫完 */
+    .dcrow.deckpick { --slot-w: 70px; --slot-h: 96px; gap: 5px 4px; }
+    .dcrow.deckpick .dcptext { font-size: 8.5px; line-height: 1.3; max-height: 28px; margin-top: 3px; }
+    .decisiondialog .dchead { font-size: 11.5px; }
     .dchead { font-size: 12px; }
-    .dchint { font-size: 10px; margin-top: 3px; }
+    .dchint { font-size: 9.5px; margin-top: 2px; }
+    .dcacts { margin-top: 6px; }
+    .dcacts .btn { min-height: 32px; font-size: 11.5px; padding: 6px 12px; }
   }
 
   /* =========================================================================
      手机横屏：高度优先，日志默认收成细轨，纵向空间全部让给战场和手牌
+     —— 卡牌尺寸不写死像素：槽位高度跟着「实际到手的行高」走（见 .slot 的
+        aspect-ratio），这里只给一个上限。屏幕高一点，卡就自动大一点。
+        纵向预算：顶栏 20 + 两条阵营栏 56 + 提示条 16 + 手牌 ≈ 0.27 屏高
      ========================================================================= */
-  @media (orientation: landscape) and (max-height: 520px) {
+  @media (orientation: landscape) and (max-height: 560px) {
     :root {
-      --slot-w: 58px; --slot-h: 68px;
-      --hand-w: 72px; --hand-h: 92px;
+      --slot-h: 136px;                       /* 上限，不是实际值 */
+      --slot-w: calc(var(--slot-h) * 0.71);
+      --hand-h: clamp(84px, calc(100dvh * 0.27), 132px);
+      --hand-w: calc(var(--hand-h) * 0.72);
     }
     .wrap { height: 100dvh; }
     .logside { width: 240px; }
@@ -1741,20 +1784,23 @@
     .logside.collapsed .loghead { padding: 5px 2px; }
     .logside.collapsed .loghead::after { font-size: 9px; letter-spacing: 2px; }
     .focuspane { max-height: 118px; overflow: auto; }
-    .topline { padding: 2px 8px; font-size: 10px; }
-    .btn { font-size: 11px; padding: 3px 8px; }
-    .stage { padding: 4px 6px 2px; }
-    .bar { padding: 3px 6px; gap: 5px; border-radius: 7px; flex-wrap: nowrap; }
-    .avatar { width: 26px; height: 26px; font-size: 11px; }
+    /* 顶栏只留「回合」和「重开」，品牌字样让位给战场 */
+    .topline { padding: 1px 8px; font-size: 10px; height: 20px; }
+    .topline .brand { display: none; }
+    .btn { font-size: 11px; padding: 2px 8px; }
+    .stage { padding: 2px 6px; gap: 4px; }
+    .half { gap: 4px; }
+    .bar { padding: 2px 5px; gap: 5px; border-radius: 7px; flex-wrap: nowrap; }
+    .avatar { width: 24px; height: 24px; font-size: 10px; }
     .pname { font-size: 11px; }
     .psub { font-size: 9px; }
     .resource-line { flex: 1; max-height: none; overflow: visible; gap: 3px; }
     .res { font-size: 9px; padding: 1px 4px; }
-    .hpbox { min-width: 32px; height: 26px; font-size: 14px; border-radius: 6px; }
+    .hpbox { min-width: 30px; height: 24px; font-size: 13px; border-radius: 6px; }
     .sidemeter { margin-left: 4px; gap: 1px; }
-    .sidemeter .pips { display: flex; width: 52px; gap: 1px; }
-    .sidemeter .pip { width: 4px; height: 8px; border-width: 0; }
-    .sidemeter .ppnum { width: 27px; font-size: 9px; }
+    /* 能量格在这么窄的栏里只剩一排灰色小竖条，看不出内容，只留数字 */
+    .sidemeter .pips { display: none; }
+    .sidemeter .ppnum { width: auto; font-size: 11px; color: var(--text); }
     .meterrow::before { content: none; }
     .meterlabel { display: none; }
     .evolve-cells { padding: 1px 3px; gap: 2px; }
@@ -1774,14 +1820,18 @@
     .card .badges { left: 4px; bottom: 22px; gap: 1px; }
     .badge { font-size: 7px; line-height: 10px; padding: 0 3px; }
     .card .countdown { font-size: 8px; padding: 1px 3px; }
-    .handzone { height: 100px; }
-    .handwrap .card { bottom: 2px; }
-    .hintbar { min-height: 20px; }
-    .hintbar .hint { font-size: 10px; padding: 2px 8px; }
+    .handzone { height: calc(var(--hand-h) + 16px); }
+    .handwrap .card { bottom: 4px; }
+    /* 手牌比桌面小一圈：卡名跟着缩，否则两行 12.5px 会把数值条挤出卡外 */
+    .handwrap .card .name { font-size: 10px; line-height: 1.14; padding-left: 12px; }
+    /* 卡面高度真的不够（横屏最窄的那种机器）时，先让卡图让位，卡名与数值不能丢 */
+    .card .art { min-height: 14px; }
+    .hintbar { min-height: 16px; }
+    .hintbar .hint { font-size: 9.5px; padding: 1px 8px; }
     .handend { right: 6px; bottom: 6px; }
     .handend #endTurnBtn { font-size: 11px; padding: 5px 10px; }
     .handend #endTurnBtn i { display: none; }
-    #toast { bottom: 118px; font-size: 11px; padding: 5px 12px; }
+    #toast { bottom: calc(var(--hand-h) + 16px); font-size: 11px; padding: 5px 12px; }
     .loghead { font-size: 11px; padding: 6px 8px; }
   }
 </style>
