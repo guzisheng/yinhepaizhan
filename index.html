@@ -172,9 +172,20 @@
   }
   .meterrow.active { opacity: 1; }
   .meterlabel { font-size: 10px; color: var(--dim); white-space: nowrap; }
-  .sidemeter .pips { width: 82px; gap: 2px; }
-  .sidemeter .pip { width: 6px; height: 11px; border-radius: 2px; }
-  .sidemeter .ppnum { width: 31px; font-size: 10.5px; }
+  /* 上限可以被卡牌抬到 10 以上，所以别再写死 82px：按格子数自己撑开 */
+  .sidemeter .pips { width: auto; flex: 0 0 auto; gap: 2px; }
+  .sidemeter .pip { width: 6px; height: 11px; border-radius: 2px; flex: 0 0 auto; }
+  /* 超出基础 10 格的那几点是卡牌加上去的，用金色区分 */
+  .sidemeter .pip.bonus {
+    background: rgba(236, 201, 126, .22);
+    border-color: rgba(236, 201, 126, .55);
+  }
+  .sidemeter .pip.bonus.on {
+    background: linear-gradient(180deg, #ffe9a8, #d9a94a);
+    border-color: #fff0bf;
+    box-shadow: 0 0 7px rgba(255, 214, 120, .6);
+  }
+  .sidemeter .ppnum { width: auto; min-width: 31px; font-size: 10.5px; }
   .evolve-cells {
     display: flex; align-items: center; gap: 3px;
     padding: 2px 5px; border-radius: 6px;
@@ -565,7 +576,6 @@
   }
   .logside.collapsed { width: 42px; }
   .logside.collapsed .turnpanel,
-  .logside.collapsed .focuspane,
   .logside.collapsed .logbody,
   .logside.collapsed .logtitle,
   .logside.collapsed #logClear { display: none; }
@@ -1067,20 +1077,72 @@
   }
   .handend #endTurnBtn:disabled i { opacity: .4; }
 
-  /* 卡牌详情面板（战斗中查看效果 + 进阶入口） */
-  .focuspane {
-    flex-shrink: 0;
-    min-height: 176px; max-height: 40vh;
-    overflow-y: auto;
-    padding: 11px 12px;
+  /* 卡牌浮窗：点任意一张牌浮出来看完整效果（进阶按钮也在这里）
+     —— 原来这块钉在左侧日志栏里，手机横屏时被挤没了，改成跟着卡牌浮 */
+  .cardpop {
+    position: fixed; z-index: 330;
+    width: 300px; max-width: 86vw;
+    max-height: min(60vh, 460px);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 13px 14px 11px;
+    border-radius: 12px;
+    border: 1px solid var(--line-2);
+    background: linear-gradient(180deg, rgba(17, 25, 42, .985), rgba(8, 12, 22, .985));
+    box-shadow: 0 20px 54px rgba(0, 0, 0, .78);
     display: flex; flex-direction: column; gap: 8px;
-    border-bottom: 1px solid var(--line);
-    background: linear-gradient(180deg, rgba(14, 21, 38, .6), rgba(8, 12, 22, .2));
+    animation: cpIn .13s ease-out;
   }
-  .focuspane.empty {
-    align-items: center; justify-content: center;
-    color: #4f6285; font-size: 11.5px; line-height: 1.9; text-align: center;
+  .cardpop.hidden { display: none; }
+  @keyframes cpIn {
+    from { opacity: 0; transform: translateY(6px) scale(.985); }
+    to { opacity: 1; transform: none; }
   }
+  .cardpop .cp-close {
+    position: absolute; top: 6px; right: 7px;
+    width: 22px; height: 22px; line-height: 19px; text-align: center;
+    border-radius: 50%; font-size: 14px; font-family: inherit;
+    color: var(--dim); background: rgba(120, 150, 200, .12);
+    border: 1px solid var(--line); cursor: pointer;
+  }
+  .cardpop .cp-close:hover { color: #fff; border-color: #8fc0ff; }
+  .cp-body { display: flex; flex-direction: column; gap: 8px; }
+  .cp-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cp-acts .btn { font-size: 12px; padding: 5px 12px; }
+
+  /* 对手出牌：先把牌亮出来，玩家点一下才继续结算 */
+  .playreveal {
+    position: fixed; inset: 0; z-index: 340;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+    background: rgba(4, 6, 12, .6);
+  }
+  .playreveal.hidden { display: none; }
+  .pr-box {
+    width: min(560px, 94vw); max-height: 92vh; overflow-y: auto;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 127, 116, .45);
+    background: linear-gradient(180deg, #141d31, #0a0f1c);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .8);
+    display: flex; flex-direction: column; gap: 10px;
+    animation: cpIn .14s ease-out;
+  }
+  .pr-head { display: flex; align-items: baseline; gap: 8px; }
+  .pr-head b { font-size: 13px; letter-spacing: 2px; color: #ff9d92; font-weight: 500; }
+  .pr-head span { font-size: 11px; color: var(--dim); }
+  .pr-main { display: flex; gap: 14px; align-items: flex-start; }
+  .pr-face { width: 132px; flex-shrink: 0; }
+  .pr-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pr-name { font-size: 14px; font-weight: 500; }
+  .pr-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 10.5px; color: var(--dim); }
+  .pr-text { font-size: 12px; line-height: 1.72; color: #b8c8e2; }
+  .pr-text .adv { color: var(--gold); }
+  .pr-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 10.5px; color: var(--dim);
+  }
+  .pr-foot .btn { font-size: 12px; padding: 5px 14px; }
+
   .fp-head { display: flex; align-items: center; gap: 8px; }
   .fp-cost {
     width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
@@ -1788,7 +1850,6 @@
     .logside.collapsed { width: 36px; }
     .logside.collapsed .loghead { padding: 5px 2px; }
     .logside.collapsed .loghead::after { font-size: 9px; letter-spacing: 2px; }
-    .focuspane { max-height: 118px; overflow: auto; }
     /* 顶栏只留「回合」和「重开」，品牌字样让位给战场 */
     .topline { padding: 1px 8px; font-size: 10px; height: 20px; }
     .topline .brand { display: none; }
@@ -1872,11 +1933,6 @@
         <button class="facchip ally" id="allyFacChip">我方 · —</button>
         <button class="facchip enemy" id="enemyFacChip">敌方 · —</button>
       </div>
-    </div>
-
-    <div class="focuspane empty" id="focusPane">
-      <div class="fp-body" id="focusBody"></div>
-      <div class="fp-acts" id="focusActs"></div>
     </div>
 
     <div class="loghead">
@@ -2013,6 +2069,32 @@
 
     <!-- 翻开 / 盖回 / 三选一 的即时提示条 -->
     <div class="revealpop" id="revealPop"></div>
+
+    <!-- 卡牌浮窗：点任意一张牌就在这里看完整效果，进阶也在这里点 -->
+    <div class="cardpop hidden" id="cardPop">
+      <button class="cp-close" id="cardPopClose" type="button" title="关闭（Esc）">×</button>
+      <div class="cp-body" id="cardPopBody"></div>
+      <div class="cp-acts" id="cardPopActs"></div>
+    </div>
+
+    <!-- 对手出牌：先把牌亮出来给玩家看，再结算 -->
+    <div class="playreveal hidden" id="playReveal">
+      <div class="pr-box">
+        <div class="pr-head"><b>对手打出</b><span id="playRevealSub"></span></div>
+        <div class="pr-main">
+          <div class="pr-face cardface-lg" id="playRevealFace"></div>
+          <div class="pr-side">
+            <div class="pr-name" id="playRevealName"></div>
+            <div class="pr-tags" id="playRevealTags"></div>
+            <div class="pr-text" id="playRevealText"></div>
+          </div>
+        </div>
+        <div class="pr-foot">
+          <span>点任意处继续</span>
+          <button class="btn primary" id="playRevealOk" type="button">知道了</button>
+        </div>
+      </div>
+    </div>
 
   </div>
 

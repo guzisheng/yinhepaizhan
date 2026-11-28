@@ -770,7 +770,7 @@
     attackerUid = null;
     selected = null;
     pending = null;
-    hoverUid = null;
+    hideCardPop();
     myDeckShuffled = null;
     logClearedAt = 0;
     fxLogIndex = state.log.length;   // 开局抽牌不播动画
@@ -1160,12 +1160,15 @@
     const box = $(boxId);
     if (!box) return;
     const s = state.players[player];
-    // 固定画 10 格（影之诗的能量上限），已用的亮起、上限内的暗蓝、还没解锁的留空
+    // 画「当前上限」个格子（基础 10 格，被卡牌效果抬高的上限会多出来，用金色标出来），
+    // 已用的亮起、上限内的暗蓝、还没解锁的留空
+    const total = Math.max(10, s.maxEnergy || 0);
     let html = '';
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < total; i++) {
       const on = i < s.energy;
       const avail = !on && i < s.maxEnergy;
-      html += '<span class="pip' + (on ? ' on' : (avail ? ' avail' : '')) + '"></span>';
+      const extra = i >= 10 ? ' bonus' : '';
+      html += '<span class="pip' + (on ? ' on' : (avail ? ' avail' : '')) + extra + '"></span>';
     }
     box.innerHTML = html;
   }
@@ -1235,27 +1238,81 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 渲染：卡牌详情面板（战斗中看效果 + 在这里进阶）
+  // 渲染：卡牌浮窗（点一张牌就浮出来看效果，进阶键也在这里）
+  //
+  // 以前这块钉在左侧日志栏里：手机横屏日志被收成细轨后就没地方显示，
+  // 而且「角色能攻击时点它只是进入攻击状态」，根本点不到那只进阶按钮。
+  // 现在改成跟着卡牌浮的浮层，任何一次点击都会带出它。
   // ---------------------------------------------------------------------------
-  let hoverUid = null;
+  let popUid = null;        // 浮窗正在看哪张牌
+  let popAnchorEl = null;   // 浮窗贴着的卡牌元素（重新定位用）
 
-  function setHoverFocus(card) {
-    if (!card || hoverUid === card.uid) return;
-    hoverUid = card.uid;
-    renderFocus();
-  }
-  function clearHoverFocus() {
-    if (hoverUid === null) return;
-    hoverUid = null;
-    renderFocus();
+  function cardPopOpen() {
+    const pop = $('cardPop');
+    return !!(popUid !== null && pop && !pop.classList.contains('hidden'));
   }
 
-  // 悬停优先，其次是选中的卡，再其次是正在等待目标的牌
-  function focusCardUid() {
-    if (hoverUid !== null) return hoverUid;
-    if (selected && selected.uid) return selected.uid;
-    if (pending && pending.card) return pending.card.uid;
-    return null;
+  function showCardPop(card, anchorEl) {
+    if (!card || card.uid === undefined || card.uid === null) return;
+    popUid = card.uid;
+    popAnchorEl = anchorEl || null;
+    renderCardPop(true);
+  }
+
+  function hideCardPop() {
+    const pop = $('cardPop');
+    popUid = null;
+    popAnchorEl = null;
+    if (pop) pop.classList.add('hidden');
+  }
+
+  // 浮窗贴着卡牌放：优先右侧，放不下换左侧，再放不下压到牌上方；纵向夹在视口里
+  function placeCardPop() {
+    const pop = $('cardPop');
+    if (!pop || !pop.style) return;
+    let vw = 0;
+    let vh = 0;
+    try {
+      vw = window.innerWidth || 0;
+      vh = window.innerHeight || 0;
+    } catch (e) { return; }
+    if (!vw || !vh) return;
+    const pw = pop.offsetWidth || 300;
+    const ph = pop.offsetHeight || 260;
+    const gap = 10;
+    let left = 0;
+    let top = 0;
+    let anchor = null;
+    try {
+      anchor = popAnchorEl && popAnchorEl.getBoundingClientRect
+        ? popAnchorEl.getBoundingClientRect() : null;
+    } catch (e) { anchor = null; }
+
+    if (!anchor || (!anchor.width && !anchor.height)) {
+      left = (vw - pw) / 2;
+      top = (vh - ph) / 2;
+    } else {
+      const clampX = function (v) { return Math.min(Math.max(8, v), Math.max(8, vw - pw - 8)); };
+      const centerX = anchor.left + anchor.width / 2 - pw / 2;
+      // 手牌贴底：优先落在牌的正上方，牌本身保持点得到（第二次点击仍然是「打出」）
+      const nearBottom = anchor.bottom > vh - 170;
+      const above = anchor.top - gap - ph;
+      if (nearBottom && above >= 8) {
+        left = clampX(centerX);
+        top = above;
+      } else {
+        const fitsRight = anchor.right + gap + pw <= vw - 8;
+        const fitsLeft = anchor.left - gap - pw >= 8;
+        if (fitsRight) left = anchor.right + gap;
+        else if (fitsLeft) left = anchor.left - gap - pw;
+        else left = clampX(centerX);
+        top = anchor.top + anchor.height / 2 - ph / 2;
+      }
+    }
+    left = Math.min(Math.max(8, left), Math.max(8, vw - pw - 8));
+    top = Math.min(Math.max(8, top), Math.max(8, vh - ph - 8));
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
   }
 
   // 找一张牌在哪：手牌 / 场上之外，还有预见区和「翻开待决」「三选一待选」
@@ -1278,26 +1335,19 @@
     return null;
   }
 
-  function renderFocus() {
-    const pane = $('focusPane');
-    const body = $('focusBody');
-    const acts = $('focusActs');
-    if (!pane || !body || !acts) return;
+  function renderCardPop(reposition) {
+    const pop = $('cardPop');
+    const body = $('cardPopBody');
+    const acts = $('cardPopActs');
+    if (!pop || !body || !acts) return;
 
-    const uid = state ? focusCardUid() : null;
-    const loc = locateCard(uid);
-    if (!loc) {
-      pane.className = 'focuspane empty';
-      body.innerHTML = '把鼠标移到手牌或场上角色上，<br>这里显示完整效果；<br>选中我方角色后可直接在这里进阶';
-      acts.innerHTML = '';
-      return;
-    }
+    const loc = popUid === null ? null : locateCard(popUid);
+    if (!loc) { hideCardPop(); return; }
 
     const card = loc.card;
     const def = defOf(card);
     const owner = loc.player;
     const mine = owner === PLAYER;
-    pane.className = 'focuspane';
 
     const meta = ['<span>' + escapeHtml(TYPE_NAME[def.type] || def.type) + '</span>'];
     if (E.isToken(def)) {
@@ -1351,13 +1401,25 @@
     acts.innerHTML = '';
     if (canEvolveNow) {
       acts.appendChild(btn('进阶', function () {
+        // 进阶后浮窗留在原处，只是内容变成「已经进阶」
         doEvolve(card.uid);
-        hoverUid = null;          // 进阶后焦点回到这张牌本身
         selected = { zone: 'field', uid: card.uid };
         render();
       }, 'primary'));
     }
+    // 手牌：给个「打出」直达键，省得再回到手牌上点第二次
+    if (loc.zone === 'hand' && mine && !pending && isMyTurn()) {
+      acts.appendChild(btn('打出', function () {
+        hideCardPop();
+        tryPlayCard(card);
+      }, 'primary'));
+    }
     acts.appendChild(btn('看大图', function () { openCardInfo(card); }));
+    acts.appendChild(btn('关闭', hideCardPop));
+
+    pop.classList.remove('hidden');
+    // 先摆位置再让动画播放，避免从旧坐标滑过去
+    if (reposition !== false) placeCardPop();
   }
 
   // ---------------------------------------------------------------------------
@@ -1387,8 +1449,6 @@
         chip.innerHTML = '<i' + (mem ? ' class="memory"' : '') + '>' +
           (mem ? def.memoryCost : (def.cost || 0)) + '</i><span>' + escapeHtml(def.name) + '</span>';
         chip.addEventListener('click', function (ev) { ev.stopPropagation(); openCardInfo(c); });
-        chip.addEventListener('mouseenter', function () { setHoverFocus(c); });
-        chip.addEventListener('mouseleave', clearHoverFocus);
         chip.addEventListener('contextmenu', function (ev) { ev.preventDefault(); openCardInfo(c); });
         list.appendChild(chip);
       });
@@ -1434,6 +1494,61 @@
     pop.innerHTML = '<b>' + escapeHtml(last.text) + '</b><span>' + escapeHtml(last.sub) + '</span>';
     clearTimeout(revealPopTimer);
     revealPopTimer = setTimeout(function () { pop.className = 'revealpop'; }, 1900);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 对手出牌：先把牌亮出来给玩家看清楚，再继续结算
+  //
+  // 以前对手的牌直接结算掉，不看日志根本不知道对面打了什么、效果是什么。
+  // 现在出牌前先亮牌（1.7 秒自动继续，点一下可以立刻继续）。
+  // ---------------------------------------------------------------------------
+  let playRevealCb = null;
+  let playRevealTimer = null;
+
+  function closePlayReveal() {
+    const box = $('playReveal');
+    if (playRevealTimer) { clearTimeout(playRevealTimer); playRevealTimer = null; }
+    if (box) box.classList.add('hidden');
+    const cb = playRevealCb;
+    playRevealCb = null;
+    if (cb) cb();
+  }
+
+  function revealEnemyPlay(card, onDone, hold) {
+    const box = $('playReveal');
+    const face = $('playRevealFace');
+    const nameEl = $('playRevealName');
+    const tagsEl = $('playRevealTags');
+    const textEl = $('playRevealText');
+    const subEl = $('playRevealSub');
+    if (!box || !face || !nameEl || !tagsEl || !textEl) { onDone(); return; }
+
+    const def = defOf(card);
+    face.innerHTML = '';
+    face.appendChild(cardEl(card, { cost: E.effectiveCost(card, ENEMY) }));
+    nameEl.textContent = def.name;
+    if (subEl) subEl.textContent = '第 ' + state.turn + ' 回合 · 对手';
+    const tags = [TYPE_NAME[def.type] || def.type];
+    if (def.no) tags.push(def.no);
+    const ftag = factionTag(def);
+    if (ftag && ftag.text) tags.push(ftag.text);
+    (card.keywords || []).forEach(function (k) { tags.push(KEYWORD_NAME[k] || k); });
+    tagsEl.innerHTML = tags.map(function (t) {
+      return '<span class="pvtag">' + escapeHtml(t) + '</span>';
+    }).join('');
+    textEl.innerHTML = highlightAdv(def.text || '');
+
+    playRevealCb = onDone;
+    box.classList.remove('hidden');
+    if (playRevealTimer) clearTimeout(playRevealTimer);
+    playRevealTimer = hold ? null : setTimeout(closePlayReveal, 1700);
+  }
+
+  function bindPlayReveal() {
+    const box = $('playReveal');
+    const ok = $('playRevealOk');
+    if (box) box.addEventListener('click', function (e) { e.stopPropagation(); closePlayReveal(); });
+    if (ok) ok.addEventListener('click', function (e) { e.stopPropagation(); closePlayReveal(); });
   }
 
   // ---------------------------------------------------------------------------
@@ -1612,7 +1727,6 @@
         t.innerHTML = highlightAdv(defOf(c).text);
         wrap.appendChild(t);
         wrap.addEventListener('click', function () { answerPick(c.uid); });
-        wrap.addEventListener('mouseenter', function () { setHoverFocus(c); });
         row.appendChild(wrap);
       });
       body.appendChild(row);
@@ -1813,10 +1927,8 @@
         if (el.dataset) el.dataset.uid = card.uid;
         el.addEventListener('click', function (ev) {
           ev.stopPropagation();
-          if (isMine) onMyFieldClick(card); else onEnemyFieldClick(card);
+          if (isMine) onMyFieldClick(card, el); else onEnemyFieldClick(card, el);
         });
-        el.addEventListener('mouseenter', function () { setHoverFocus(card); });
-        el.addEventListener('mouseleave', clearHoverFocus);
         slot.appendChild(el);
       }
       lane.appendChild(slot);
@@ -1912,8 +2024,6 @@
         onHandClick(card, el);
       });
       el.addEventListener('pointerdown', function (ev) { startDrag(ev, card, el); });
-      el.addEventListener('mouseenter', function () { setHoverFocus(card); });
-      el.addEventListener('mouseleave', clearHoverFocus);
       wrap.appendChild(el);
     });
   }
@@ -2081,7 +2191,7 @@
         return;
       }
     }
-    hint.textContent = '拖动卡牌到场地中央打出 · 点自己角色可攻击/进阶 · 右键看完整效果 · 空格结束回合';
+    hint.textContent = '点任意卡牌看效果（浮窗里可进阶）· 点自己角色进入攻击再点目标 · 空格结束回合';
     bar.appendChild(hint);
   }
 
@@ -2499,6 +2609,12 @@
         // 敌方手牌不公开，降费牌只能靠飘字解释，免得看起来像越费出牌
         const r = old(ev.uid) || fresh(ev.uid) || bar(ev.player);
         queue('costReduce', function () { fxFloat('费用 ' + ev.before + '→' + ev.after, r, 'cost'); });
+      } else if (ev.type === 'maxEnergy') {
+        // 费用上限被抬高：在阵营条上飘一下，不然玩家完全看不出这张牌做了什么
+        const r = bar(ev.player);
+        queue('maxEnergy', function () {
+          fxFloat('费用上限 +' + (ev.amount || 1) + '（' + ev.maxEnergy + '）', r, 'cost');
+        });
       } else if (ev.type === 'lethalGuard') {
         queue('lethalGuard', function () { fxBurstAt(prevRects['u' + ev.uid]); });
       }
@@ -2528,7 +2644,7 @@
     renderHand();
     renderChoiceBar();
     renderTurnPanel();
-    renderFocus();
+    if (popUid !== null) renderCardPop(false);
     renderDecision();
     renderRevealPop();
     flashTurn();
@@ -2672,10 +2788,12 @@
     }
     selected = { zone: 'hand', uid: card.uid };
     attackerUid = null;
+    // 点手牌：浮窗贴在这张牌旁边，效果与「打出」都在上面
+    showCardPop(card, el);
     render();
   }
 
-  function onMyFieldClick(card) {
+  function onMyFieldClick(card, el) {
     if (!state || state.phase === 'over') return;
     if (awaitingDecision()) return;
     if (!isMyTurn()) { toast('对手回合，请稍候'); return; }
@@ -2713,6 +2831,8 @@
       selected = { zone: 'field', uid: card.uid };
       attackerUid = null;
     }
+    // 能攻击的角色以前点了只进入攻击状态，浮窗一出来就能看到效果与「进阶」
+    showCardPop(card, el);
     render();
   }
 
@@ -2723,7 +2843,7 @@
     return spec.candidates.some(function (c) { return c.uid === uid; });
   }
 
-  function onEnemyFieldClick(card) {
+  function onEnemyFieldClick(card, el) {
     if (!state || state.phase === 'over') return;
     if (awaitingDecision()) return;
     if (!isMyTurn()) return;
@@ -2750,7 +2870,9 @@
         return;
       }
     }
-    if (attackerUid) doAttack(attackerUid, card.uid);
+    if (attackerUid) { doAttack(attackerUid, card.uid); return; }
+    // 既没在选目标也没在攻击：点敌方角色就是「我想看看这张牌」
+    showCardPop(card, el);
   }
 
   function onEnemyLeaderClick() {
@@ -2775,6 +2897,7 @@
       selected = null;
       attackerUid = null;
       pending = null;
+      hideCardPop();
       render();
       checkResult();
     } catch (err) {
@@ -2787,6 +2910,7 @@
       E.attack(state, PLAYER, attackerId, targetUid);
       selected = null;
       attackerUid = null;
+      hideCardPop();
       render();
       checkResult();
     } catch (err) {
@@ -2804,7 +2928,6 @@
       pending = { card: null, evolveUid: uid, spec: spec, picked: [], options: [] };
       selected = { zone: 'field', uid: uid };
       attackerUid = null;
-      hoverUid = null;
       render();
       return;
     }
@@ -2850,12 +2973,42 @@
     aiTimer = null;
     if (!state || state.phase === 'over' || state.active !== ENEMY) { render(); return; }
     if (awaitingDecision()) { render(); return; }
+    if (playRevealCb) return;          // 亮牌浮层还开着，等玩家看完再继续
 
     let act;
     try {
       act = AI.nextAction(state, ENEMY);
     } catch (e) {
       act = { type: 'end' };
+    }
+
+    // 出牌前先把牌亮出来，玩家点「知道了」（或 1.7 秒后）才真正结算
+    if (act.type === 'play') {
+      const loc = E.findCard(state, act.uid);
+      const card = loc && loc.card;
+      if (card && !playRevealCb) {
+        revealEnemyPlay(card, function () {
+          if (!state || state.phase === 'over') return;
+          try {
+            // 期间状态可能变过（例如玩家关掉浮层前触发了别的结算），再核一次
+            if (E.canPlay(state, ENEMY, act.uid)) {
+              const d = E.CARD_DEFS[card.defId] || {};
+              const base = d.cost || 0;
+              const paid = E.effectiveCost(card, ENEMY);
+              E.playCard(state, ENEMY, act.uid, undefined, act.chosen);
+              if (d.name && paid < base) {
+                toast('对手打出「' + d.name + '」：原始 ' + base + ' 费，减费后 ' + paid + ' 费');
+              }
+            }
+          } catch (e) {
+            /* 结算失败就让 AI 收回合，别卡死 */
+          }
+          render();
+          checkResult();
+          ensureAI();
+        });
+        return;
+      }
     }
 
     try {
@@ -3101,7 +3254,9 @@
       }
       if (e.key === 'Escape') {
         // Esc 逐层退出：先关弹窗，再退选择流程，最后退选中/攻击状态
+        if (playRevealCb) { closePlayReveal(); return; }
         if (abilityOpen) { closeAbility(); return; }
+        if (cardPopOpen()) { hideCardPop(); return; }
         if (infoCard) { closeCardInfo(); return; }
         if (pending) { clearPending(); }
         selected = null;
@@ -3129,6 +3284,9 @@
       }
     }, true);
 
+    bindPlayReveal();
+    $('cardPop').addEventListener('click', function (e) { e.stopPropagation(); });
+    $('cardPopClose').addEventListener('click', function (e) { e.stopPropagation(); hideCardPop(); });
     $('infoOverlay').addEventListener('click', function (e) {
       if (e.target === $('infoOverlay')) closeCardInfo();
     });
@@ -3138,6 +3296,7 @@
     document.addEventListener('click', function () {
       if (Date.now() < suppressClickUntil) return;   // 拖拽结束的那次 click 不算点空白
       // 选择流程中点击空白处不取消，避免误触丢失选择
+      if (cardPopOpen()) hideCardPop();
       if (state && isMyTurn() && !pending && (selected || attackerUid)) {
         selected = null;
         attackerUid = null;
@@ -3178,7 +3337,7 @@
     if (typeof location !== 'undefined') {
       const q = location.search || '';
       // 注意替代顺序：decksave 必须排在 deck 前面，否则会被 deck 抢先匹配
-      const dm = /[?&]demo=(deckpick|decksave|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
+      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
       // ?demo=decksave：自动组满 40 张 → 点「完成」→ 重开编辑器，把结果写进 document.title。
       // 用于在真实浏览器里验证牌组保存链路（UI 层唯一会写 localStorage 的地方）。
       if (dm && dm[1] === 'decksave') {
@@ -3321,7 +3480,46 @@
         }
         // ?demo=pilefx：轮播牌组区相关的五类动画，方便截图验证
         // ?demo=measure：把各区块实际高度写进 title，用于排查小屏挤压（不改变画面）
+        // ?demo=cardpop：把一个能进阶的角色放上场并弹出浮窗（验证效果文本 + 进阶键）
+        if (kind === 'cardpop') {
+          try {
+            const me = state.players[PLAYER];
+            me.field.length = 0;
+            me.turn = 9;
+            state.turn = 9;
+            me.turnsTaken = 5;
+            me.evolveEnabled = true;
+            me.evolveLeft = 2;
+            me.evolvedThisTurn = false;
+            const where = /[?&]where=hand/.test(q) ? 'hand' : 'lane';
+            const c = E.makeCard((/[?&]card=([\w]+)/.exec(q) || [])[1] || 'char_004_mirror');
+            if (where === 'lane') me.field.push(c); else me.hand.push(c);
+            render();
+            const el = document.querySelector(where === 'lane' ? '#allyLane .card' : '#hand .card');
+            showCardPop(c, el);
+          } catch (e) { /* 演示用 */ }
+          return;
+        }
+        // ?demo=playreveal：让对手亮一张牌（?hold=1 时不自动继续，方便截图）
+        if (kind === 'playreveal') {
+          try {
+            const foe = state.players[ENEMY];
+            const c = E.makeCard((/[?&]card=([\w]+)/.exec(q) || [])[1] || 'dual_track_problem');
+            foe.hand.push(c);
+            render();
+            revealEnemyPlay(c, function () {}, /[?&]hold=1/.test(q));
+          } catch (e) { /* 演示用 */ }
+          return;
+        }
         if (kind === 'measure') {
+          // &cap=N：模拟「费用上限被卡牌抬高」，检查多出来的能量格
+          const capN = (/[?&]cap=(\d+)/.exec(q) || [])[1];
+          if (capN) {
+            const me0 = state.players[PLAYER];
+            me0.maxEnergyBonus = Math.max(0, parseInt(capN, 10) - 10);
+            me0.maxEnergy = parseInt(capN, 10);
+            me0.energy = parseInt(capN, 10);
+          }
           // 先铺一点战场内容，量出来的才是「有牌时」的真实占位
           try {
             const me = state.players[PLAYER];
@@ -3612,6 +3810,11 @@
     state: function () { return state; },
     pending: function () { return pending; },
     selectedCard: function () { return selected; },
+    attacker: function () { return attackerUid; },
+    cardPopUid: function () { return popUid; },
+    hideCardPop: hideCardPop,
+    aiStep: aiStep,
+    revealOpen: function () { return !!playRevealCb; },
     tryPlayCard: tryPlayCard,
     togglePick: togglePick,
     toggleOption: toggleOption,

@@ -257,10 +257,14 @@ console.log('测试 10：远期合约消耗3资本提高费用上限');
   const s = setup();
   const c = give(s, 0, 'forward_contract');
   energy(s, 0, 10);
+  s.players[0].maxEnergy = 10;
   s.players[0].leaderHp = 20;
   s.players[0].capital = 3;
   E.playCard(s, 0, c.uid);
   assert(s.players[0].maxEnergyBonus === 1, '费用上限 +1');
+  // 上限要当场生效，否则玩家要等到已经顶到 10 的回合才看得出来
+  assert(s.players[0].maxEnergy === 11, '上限当场从 10 抬到 11');
+  assert(s.players[0].energy === 8, '打出花 3 费、涨上限补 1 费 → 10-3+1=8');
   assert(s.players[0].capital === 0, '消耗3资本');
   assert(s.players[0].debt === 0, '资本足够时不产生负债');
 }
@@ -282,11 +286,13 @@ console.log('测试 11：强制合作转移负债');
   s.players[0].leaderHp = 20;
   const c = give(s, 0, 'forced_cooperation');
   energy(s, 0, 10);
+  const foeMaxBefore = s.players[1].maxEnergy;
   E.playCard(s, 0, c.uid);
   assert(s.players[0].debt === 3, '我方负债减半');
   assert(s.players[1].debt === 3, '敌方获得3负债');
   assert(s.players[1].leaderHp === 17, '敌方受到3点伤害');
   assert(s.players[0].maxEnergyBonus === 1 && s.players[1].maxEnergyBonus === 1, '双方费用上限+1');
+  assert(s.players[1].maxEnergy === foeMaxBefore + 1, '敌方上限也当场 +1（不必等到满 10）');
 }
 
 console.log('测试 12：资产剥离获得2资本 + 延迟惩罚 + 石心十人抽牌');

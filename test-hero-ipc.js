@@ -114,9 +114,11 @@ console.log('测试 6：复制金币——入场给资本与费用上限，回�
   const s = setup();
   s.players[0].capital = 0;
   s.players[0].maxEnergyBonus = 0;
+  const maxBefore = s.players[0].maxEnergy;
   const amulet = play(s, 0, 'counterfeit_gold');
   assert(s.players[0].capital === 4, '入场获得4资本');
   assert(s.players[0].maxEnergyBonus === 1, '费用上限+1');
+  assert(s.players[0].maxEnergy === maxBefore + 1, '上限当场 +1（不再是「要等到满 10 才看得见」）');
   s.players[0].energy = 3;
   E.CARD_DEFS['counterfeit_gold'].onTurnStart(s, 0, amulet);
   assert(s.players[0].energy === 5, '回合开始获得2点额外费用');

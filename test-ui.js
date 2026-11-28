@@ -707,10 +707,25 @@ async function main() {
 
     // 桩不会解析 innerHTML，直接数字符串里的 class
     const pipHtml = els.allyPips.innerHTML;
-    assert((pipHtml.match(/class="pip/g) || []).length === 10, '能量条固定 10 格');
+    assert((pipHtml.match(/class="pip/g) || []).length === 10, '能量条基础 10 格');
     const lit = (pipHtml.match(/class="pip on"/g) || []).length;
     assert(lit === s.players[0].energy, '亮起格数 = 当前能量（' + lit + '）');
     assert(els.allyPP.textContent === '3/4', '能量数字显示 3/4：' + els.allyPP.textContent);
+
+    // 费用上限被卡牌抬高后（星际和平公司的远期合约 / 复制金币）：
+    // 多出来的格子要画出来，并且标成 bonus，否则玩家以为「根本没加上限」
+    s.players[0].maxEnergy = 11;
+    s.players[0].energy = 11;
+    s.players[0].maxEnergyBonus = 1;
+    UI.render();
+    const pipUp = els.allyPips.innerHTML;
+    assert((pipUp.match(/class="pip/g) || []).length === 11, '上限 11 就画 11 格');
+    assert((pipUp.match(/class="pip on bonus"/g) || []).length === 1, '超出的那格标记为 bonus');
+    assert(els.allyPP.textContent === '11/11', '数字显示 11/11：' + els.allyPP.textContent);
+    s.players[0].maxEnergy = 4;
+    s.players[0].energy = 3;
+    s.players[0].maxEnergyBonus = 0;
+    UI.render();
 
     // 双方阵营标签
     assert(/我方/.test(els.allyFacChip.innerHTML) && /银河学者/.test(els.allyFacChip.innerHTML),
@@ -743,8 +758,9 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
-  console.log('测试 1e：悬停查效果 + 右侧面板进阶');
+  console.log('测试 1e：点卡牌弹浮窗（看效果 + 进阶）');
   {
+    // 手牌：点一下就把浮窗带出来，不用再去日志栏找
     s.players[0].hand.length = 0;
     s.players[0].field.length = 0;
     const c = E.makeCard('dual_track_problem');
@@ -754,35 +770,77 @@ async function main() {
 
     const el = handElByName('双轨难题');
     assert(!!el, '手牌渲染出双轨难题');
-    el.dispatch('mouseenter');
-    assert(/双轨难题/.test(els.focusBody.innerHTML), '悬停手牌后右侧显示卡名');
-    assert(/研究进度/.test(els.focusBody.innerHTML), '右侧显示完整效果文本');
-    assert(!/class="art"/.test(els.focusBody.innerHTML), '详情面板里不再重复画卡面（文字优先）');
-    el.dispatch('mouseleave');
-    assert(/把鼠标移到/.test(els.focusBody.innerHTML), '移开后回到占位提示');
+    el.dispatch('click');
+    assert(UI.cardPopUid() === c.uid, '点手牌弹出卡牌浮窗');
+    assert(/双轨难题/.test(els.cardPopBody.innerHTML), '浮窗里显示卡名');
+    assert(/研究进度/.test(els.cardPopBody.innerHTML), '浮窗里显示完整效果文本');
+    assert(!/class="art"/.test(els.cardPopBody.innerHTML), '浮窗里不重复画卡面（文字优先）');
+    assert(els.cardPopActs.children.some(b => b.textContent === '打出'), '手牌浮窗给出「打出」键');
+    assert(els.cardPopActs.children.some(b => b.textContent === '看大图'), '浮窗给出「看大图」');
+    const closeBtn = els.cardPopActs.children.filter(b => b.textContent === '关闭')[0];
+    closeBtn.dispatch('click');
+    assert(UI.cardPopUid() === null, '点「关闭」收起浮窗');
+    assert(els.cardPop._classes.has('hidden'), '收起后浮窗隐藏');
 
-    // 选中我方场上角色 → 面板里出现「进阶」
+    // 场上角色：能攻击的状态下也要能进阶（以前点它只进入攻击状态，进阶按钮根本没处点）
     s.turn = 9;
     s.players[0].turnsTaken = 5;
     s.players[0].evolveEnabled = true;
     s.players[0].evolveLeft = 2;
     s.players[0].evolvedThisTurn = false;
+    s.players[0].hand.length = 0;
     const ally = E.makeCard('char_004_mirror');
+    ally.canAttack = true;
     s.players[0].field.push(ally);
     UI.render();
     const fel = laneEls('allyLane').filter(x => x._innerHTML.indexOf('天才的分身') >= 0)[0];
     assert(!!fel, '场上渲染出黑塔');
     fel.dispatch('click');
-    const advBtn = els.focusActs.children.filter(b => b.textContent === '进阶')[0];
-    assert(!!advBtn, '右侧详情面板给出「进阶」按钮');
-    assert(/攻击 1 → <b>2<\/b>/.test(els.focusBody.innerHTML), '面板里说明进阶前后数值');
+    assert(UI.attacker() === ally.uid, '点能攻击的角色照样进入攻击状态');
+    assert(UI.cardPopUid() === ally.uid, '同时也弹出浮窗');
+
+    const advBtn = els.cardPopActs.children.filter(b => b.textContent === '进阶')[0];
+    assert(!!advBtn, '攻击状态下浮窗里仍有「进阶」');
+    assert(/攻击 1 → <b>2<\/b>/.test(els.cardPopBody.innerHTML), '浮窗里说明进阶前后数值');
 
     advBtn.dispatch('click');
-    assert(ally.evolved === true, '在右侧面板直接进阶成功');
-    assert(els.focusActs.children.every(b => b.textContent !== '进阶'), '进阶后按钮消失');
+    assert(ally.evolved === true, '在浮窗里直接进阶成功');
+    assert(els.cardPopActs.children.every(b => b.textContent !== '进阶'), '进阶后按钮消失');
 
+    UI.hideCardPop();
     s.players[0].field.length = 0;
     s.players[0].hand.length = 0;
+    UI.render();
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('测试 1e2：对手出牌先亮牌，玩家看完才结算');
+  {
+    s.players[0].hand.length = 0;
+    s.players[0].field.length = 0;
+    s.players[1].field.length = 0;
+    s.players[1].hand.length = 0;
+    s.players[0].energy = 3;
+    s.players[0].maxEnergy = 3;
+    const foeCard = E.makeCard('little_wisdom');
+    s.players[1].hand.push(foeCard);
+    s.players[1].energy = 10;
+    s.players[1].maxEnergy = 10;
+    s.active = 1;
+    UI.render();
+
+    UI.aiStep();
+    assert(UI.revealOpen() === true, '对手出牌前先把亮牌浮层挂起来');
+    assert(!els.playReveal._classes.has('hidden'), '亮牌浮层可见');
+    assert(els.playRevealName.textContent === '小小的智慧', '亮出的正是那张牌：' + els.playRevealName.textContent);
+    assert(/学习|研究|抽/.test(els.playRevealText.innerHTML), '浮层里有完整效果文本');
+    assert(s.players[1].hand.some(c => c.uid === foeCard.uid), '亮牌期间那张牌还在手牌里（没结算）');
+
+    els.playRevealOk.dispatch('click');
+    assert(UI.revealOpen() === false, '点「知道了」收起亮牌浮层');
+    assert(!s.players[1].hand.some(c => c.uid === foeCard.uid), '收起之后才真正打出');
+
+    s.active = 0;
     UI.render();
   }
 

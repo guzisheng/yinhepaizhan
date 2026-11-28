@@ -873,10 +873,26 @@
     return side.shield;
   }
 
+  // 「费用上限 +N」：以前只累加 maxEnergyBonus，要等到本来就顶到 10 的回合才看得出来，
+  // 前中期打出去等于没效果（玩家看到的就是「这牌根本没加上限」）。
+  // 现在当场生效：上限立刻 +N，并把费用补上（等同前作 ramp 的「最大PP+1 并回复1PP」）。
   function raiseMaxEnergy(state, player, amount, reason) {
     const side = state.players[player];
     side.maxEnergyBonus += amount;
-    emit(state, 'maxEnergy', { player: player, bonus: side.maxEnergyBonus, reason: reason });
+    const cap = MAX_ENERGY + side.maxEnergyBonus;
+    side.maxEnergy = Math.min(cap, side.maxEnergy + amount);
+    const beforeEnergy = side.energy;
+    // 只往上补，不去夹已有的费用（有些效果能临时给出高于上限的费用）
+    side.energy += Math.min(amount, Math.max(0, side.maxEnergy - side.energy));
+    emit(state, 'maxEnergy', {
+      player: player,
+      amount: amount,
+      bonus: side.maxEnergyBonus,
+      maxEnergy: side.maxEnergy,
+      energyGain: side.energy - beforeEnergy,
+      reason: reason
+    });
+    if (side.energy !== beforeEnergy) emit(state, 'energy', { player: player, energy: side.energy });
     return side.maxEnergyBonus;
   }
 

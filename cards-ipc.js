@@ -162,7 +162,7 @@
     // -------------------------------------------------------------------------
     {
       id: 'forward_contract', name: '远期合约', faction: 'ipc', type: 'spell', cost: 3,
-      text: '消耗3点资本，费用上限提高一点。',
+      text: '消耗3点资本，费用上限提高一点，并回复1点费用。',
       onPlay: function (s, p) {
         FX.spendCapital(s, p, 3, 'forward_contract');
         FX.raiseMaxEnergy(s, p, 1, 'forward_contract');
@@ -174,7 +174,7 @@
     // -------------------------------------------------------------------------
     {
       id: 'forced_cooperation', name: '强制合作', faction: 'ipc', type: 'spell', cost: 5,
-      text: '敌我双方的费用上限提高一点。将一半的负债（向下取整）转移至敌方牌手，并使其抽取x张牌并受到x点伤害（若其为星际和平公司玩家，则不受到此伤害），x为转移的负债。',
+      text: '敌我双方的费用上限各提高一点（各回复1点费用）。将一半的负债（向下取整）转移至敌方牌手，并使其抽取x张牌并受到x点伤害（若其为星际和平公司玩家，则不受到此伤害），x为转移的负债。',
       onPlay: function (s, p) {
         FX.raiseMaxEnergy(s, p, 1, 'forced_cooperation');
         FX.raiseMaxEnergy(s, 1 - p, 1, 'forced_cooperation');
@@ -449,7 +449,7 @@
     // 复制金币：永久道具，每回合白给 2 费，是标准的资本滚利引擎。
     {
       id: 'counterfeit_gold', name: '复制金币', faction: 'ipc', type: 'amulet', cost: 6,
-      text: '持续永久。入场时获得4资本并使费用上限+1。回合开始时获得2点额外费用。',
+      text: '持续永久。入场时获得4资本，使费用上限+1并回复1点费用。回合开始时获得2点额外费用。',
       onEnterFromHand: function (s, p) {
         FX.gainCapital(s, p, 4, 'counterfeit_gold');
         FX.raiseMaxEnergy(s, p, 1, 'counterfeit_gold');
