@@ -25,7 +25,9 @@ jobs:
 
       - uses: actions/configure-pages@v5
         with:
-          # 仓库还没启用 Pages 时自动启用（源设为 GitHub Actions），省掉手动点设置
+          # 若仓库还没启用 Pages，这一步会尝试自动启用；
+          # GITHUB_TOKEN 通常没有仓库管理权限，首次仍需手动去
+          # Settings → Pages → Source 选「GitHub Actions」。
           enablement: true
 
       # 只发布游戏本体，测试脚本和调试工具不进产物
