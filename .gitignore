@@ -1,0 +1,12 @@
+# 截图与调试产物
+shots/
+tmp/
+
+# 本地笔记（WorkBuddy 会话记忆）
+.workbuddy/
+
+# 依赖 / 系统
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
