@@ -37,7 +37,7 @@
       // 只有角色能被攻击，道具（护符）不行
       return !c.unattackable && E.getDef(c).type === 'follower';
     });
-    // 本回合入场的角色（突击 / 进阶突进）只能攻击敌方角色
+    // 本回合入场的角色（突袭 / 进阶突进）只能攻击敌方角色
     var canFace = !mustHitGuard && !attacker.noLeaderAttack &&
       E.canHitLeader(state, 1 - foe, attacker.uid);
     return { pool: pool, canFace: canFace };

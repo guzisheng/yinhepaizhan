@@ -486,7 +486,7 @@ console.log('测试 12：不眠鸱鸮身材与守护');
   assert(c.keywords.indexOf('guard') >= 0, '带守护');
 }
 
-console.log('测试 13：真实机兵有同伴时获得突击');
+console.log('测试 13：真实机兵有同伴时获得突袭');
 {
   const s = setup();
   const ally = E.makeCard('curio_owl');
@@ -495,7 +495,7 @@ console.log('测试 13：真实机兵有同伴时获得突击');
   s.players[0].energy = 10;
   E.playCard(s, 0, mech.uid);
   assert(mech.attack === 5 && mech.health === 5, '5/5 身材');
-  assert(mech.keywords.indexOf('rush') >= 0, '有同伴 → 获得突击');
+  assert(mech.keywords.indexOf('rush') >= 0, '有同伴 → 获得突袭');
 }
 {
   const s = setup();
@@ -503,7 +503,7 @@ console.log('测试 13：真实机兵有同伴时获得突击');
   s.players[0].energy = 10;
   E.playCard(s, 0, mech.uid);
   assert(mech.attack === 5 && mech.health === 5, '场上没有其他角色时仍是 5/5');
-  assert(mech.keywords.indexOf('rush') < 0, '没有突击');
+  assert(mech.keywords.indexOf('rush') < 0, '没有突袭');
 }
 
 console.log('测试 14：虚构机兵复制手牌角色并加强');

@@ -137,7 +137,7 @@
     {
       id: 'moye', name: '天击暗卫·貊泽', faction: 'xianzhou', type: 'follower', cost: 3,
       attack: 2, health: 1, traits: ['曜青'], keywords: ['rush', 'lifesteal'],
-      text: '突击。噬血。退场效果：召唤一个没有退场效果的天击暗卫·貊泽并抽一张牌。',
+      text: '突袭。噬血。退场效果：召唤一个没有退场效果的天击暗卫·貊泽并抽一张牌。',
       onLeave: function (s, p) {
         FX.summon(s, p, 'moye_token', 1);
         FX.draw(s, p, 1);
@@ -146,7 +146,7 @@
     {
       id: 'moye_token', token: true, name: '天击暗卫·貊泽', faction: 'xianzhou', type: 'follower', cost: 3,
       attack: 2, health: 1, traits: ['曜青'], keywords: ['rush', 'lifesteal'],
-      text: '突击。噬血。没有退场效果。'
+      text: '突袭。噬血。没有退场效果。'
     },
     {
       id: 'cloudfive_tale', name: '云上五骁话本', faction: 'xianzhou', type: 'spell', cost: 2,
@@ -311,7 +311,7 @@
       id: 'pioneer', token: true, name: '拓星者', faction: 'star_train', type: 'follower', cost: 4,
       attack: 3, health: 3, traits: ['无名客'], effectProof: true,
       keywords: ['rush', 'guard'],
-      text: '突击。守护。无法被效果破坏。攻击时，对目标和其相邻的角色造成1点伤害并回复一次进阶次数。',
+      text: '突袭。守护。无法被效果破坏。攻击时，对目标和其相邻的角色造成1点伤害并回复一次进阶次数。',
       onAttack: function (s, p, card, target) { adjacentStrike(s, p, card, target); }
     },
 
@@ -342,7 +342,7 @@
       needAdvanceChoice: function () {
         return { kind: 'target', count: 1, from: 'allyField', prompt: '迷迷进阶：选择一个我方角色' };
       },
-      text: '突击。攻击时，累积2忆质，对目标造成2点伤害。进阶时：选择一个我方场上的角色，使其恢复一次攻击次数并+1/+1。',
+      text: '突袭。攻击时，累积2忆质，对目标造成2点伤害。进阶时：选择一个我方场上的角色，使其恢复一次攻击次数并+1/+1。',
       onAttack: function (s, p, card, target) {
         FX.gainMemory(s, p, 2, 'mimi');
         if (target) FX.damage(s, p, 1 - p, target, 2);

@@ -159,7 +159,7 @@
     {
       id: 'dan_heng', name: '丹恒', faction: 'star_train', type: 'follower', cost: 2,
       attack: 2, health: 1, traits: ['无名客'], keywords: ['rush'],
-      text: '突击。打出效果：消耗1点开拓燃料，召唤「击云」。进阶效果：将一张「击云」加入手牌。',
+      text: '突袭。打出效果：消耗1点开拓燃料，召唤「击云」。进阶效果：将一张「击云」加入手牌。',
       onEnterFromHand: function (s, p) {
         if (pay(s, p, 1, 'dan_heng:enter')) FX.summon(s, p, 'cloud_piercer', 1);
       },
@@ -327,7 +327,7 @@
       id: 'himeko_departure', name: '姬子·启行', faction: 'star_train', type: 'follower', cost: 4,
       attack: 1, health: 1, traits: ['无名客'], freeAdvance: true,
       keywords: ['rush', 'untargetable'], untargetable: true,
-      text: '突击。不会被效果选中。本角色可以不消耗进阶次数进行进阶。进阶状态下，一回合一次，当我方无名客角色攻击后目标未被击败，则消耗x点开拓燃料额外对攻击目标造成x点伤害，x为姬子·启行的攻击力，若x大于目标的剩余血量，返还超出部分的开拓燃料。打出效果：获得4点开拓燃料。进阶效果：在开拓同行·裁决和开拓同行·歼破中选择一张加入手牌并使其费用减2。',
+      text: '突袭。不会被效果选中。本角色可以不消耗进阶次数进行进阶。进阶状态下，一回合一次，当我方无名客角色攻击后目标未被击败，则消耗x点开拓燃料额外对攻击目标造成x点伤害，x为姬子·启行的攻击力，若x大于目标的剩余血量，返还超出部分的开拓燃料。打出效果：获得4点开拓燃料。进阶效果：在开拓同行·裁决和开拓同行·歼破中选择一张加入手牌并使其费用减2。',
       onEnterFromHand: function (s, p) { fuel(s, p, 4, 'himeko_departure:enter'); },
       // 顺序必须和上面的选项文案一一对应
       advanceSpellOptions: ['joint_verdict', 'joint_crush'],

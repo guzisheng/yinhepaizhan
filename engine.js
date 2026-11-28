@@ -17,7 +17,7 @@
  *  - advance（进阶）：消耗 1 点进化次数手动进阶一个己方角色，触发进阶效果
  *
  * 引擎内实现的关键词（卡表只写字符串，行为在 engine.js）：
- *  - rush 突击：入场当回合可攻击敌方角色（但不能打牌手）
+ *  - rush 突袭：入场当回合可攻击敌方角色（但不能打牌手）
  *  - storm 极速：入场当回合就能攻击牌手
  *  - guard 守护 / lifesteal 噬血 / ignoreGuard 无视守护
  *  - poison 死毒：影之诗的「必杀」。交战后无视伤害是否致命，效果破坏交战角色；
@@ -224,7 +224,7 @@
       keywords: (def.keywords || []).slice(),
       canAttack: false,
       enteredThisTurn: false,
-      // 入场时的回合序号：本回合入场的角色不能攻击牌手（见 attack 里的突击/突进规则）
+      // 入场时的回合序号：本回合入场的角色不能攻击牌手（见 attack 里的突袭/突进规则）
       enteredTurn: -1,
       evolved: false,
       costMod: 0,
@@ -1033,7 +1033,7 @@
     card.enteredTurn = state.turn;
     // 由其他卡牌效果入场且卡面声明时，本回合不能攻击敌方牌手
     if (!fromHand && getDef(card).noLeaderAttackFromEffect) card.noLeaderAttack = true;
-    // 突击：入场当回合可以攻击敌方角色（但不能打牌手，由 attack 里的规则拦截）
+    // 突袭：入场当回合可以攻击敌方角色（但不能打牌手，由 attack 里的规则拦截）
     if (hasKeyword(card, 'rush') || hasKeyword(card, 'storm')) card.canAttack = true;
     side.field.push(card);
     emit(state, 'enter', { player: player, uid: card.uid, defId: card.defId, fromHand: fromHand });
@@ -1673,7 +1673,7 @@
 
   // 角色是否属于「本回合入场」。
   // 本回合入场的角色不能攻击牌手（只有极速可以），
-  // 这同时解释了突击和「进阶给突进」两条规则。
+  // 这同时解释了突袭和「进阶给突进」两条规则。
   function enteredThisTurn(state, card) {
     return card.enteredTurn === state.turn;
   }
@@ -1704,7 +1704,7 @@
     }
     // 「由于其他卡牌效果入场时无法攻击敌方牌手」——效果追击（双人舞）不受这条限制
     if (attacker.noLeaderAttack && !defender && !opts.viaEffect) throw new Error('该角色不能攻击牌手');
-    // 本回合入场的角色：突击（rush）与进阶得到的突进都只允许攻击敌方角色，
+    // 本回合入场的角色：突袭（rush）与进阶得到的突进都只允许攻击敌方角色，
     // 想打牌手必须本身有极速（storm）。这是影之诗的突进/疾走之分；效果追击例外。
     if (!defender && enteredThisTurn(state, attacker) && !hasKeyword(attacker, 'storm') && !opts.viaEffect) {
       throw new Error('本回合入场的角色只能攻击敌方角色，不能攻击牌手');
@@ -1735,9 +1735,10 @@
 
     const def = getDef(attacker);
     if (def.onAttack) def.onAttack(state, player, attacker, defender);
-    // 动态挂载的「攻击牌手时」效果（鉴知赋予的美学底本）
-    if (!defender && typeof attacker.onAttackLeader === 'function') {
-      attacker.onAttackLeader(state, player, attacker);
+    // 动态挂载的「攻击时」效果（鉴知赋予的美学底本）：
+    // 打敌方角色和打牌手都算攻击，突袭角色入场当回合撞人也能触发。
+    if (typeof attacker.onAttackAny === 'function') {
+      attacker.onAttackAny(state, player, attacker, defender);
     }
     // 「通过其他卡牌效果攻击时」钩子（黑天鹅/大丽花）
     if (opts.viaEffect && def.onEffectAttack) def.onEffectAttack(state, player, attacker, defender);

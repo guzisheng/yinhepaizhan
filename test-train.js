@@ -327,12 +327,12 @@ console.log('测试：瓦尔特·杨入场自动进阶');
   assert(w.evolved === false, '燃料不足时不自动进阶');
 }
 
-console.log('测试：姬子·启行突击且不会被效果选中');
+console.log('测试：姬子·启行突袭且不会被效果选中');
 {
   const s = setup();
   const h = E.makeCard('himeko_departure');
   s.players[1].field.push(h);
-  assert(h.keywords.indexOf('rush') >= 0, '姬子带突击');
+  assert(h.keywords.indexOf('rush') >= 0, '姬子带突袭');
   assert(h.untargetable === true, '姬子带「不会被效果选中」');
   const other = E.makeCard('neutral_scout');
   s.players[1].field.push(other);

@@ -711,6 +711,46 @@
   }
   .facinfo .fitip { color: #7f92b3; }
 
+  /* 术语目录 / 规则介绍 */
+  .rulesdialog { width: min(780px, 94vw); max-height: 92dvh; display: flex; flex-direction: column; }
+  .rulesdialog h2 { font-size: 17px; font-weight: 500; letter-spacing: 1px; }
+  .rulesdialog p.sub { font-size: 11.5px; color: var(--dim); margin: 6px 0 12px; line-height: 1.7; }
+  .ruletabs {
+    display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto;
+    padding-bottom: 10px; margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ruletabs .rtab {
+    font: inherit; font-size: 12px; cursor: pointer;
+    padding: 6px 12px; border-radius: 999px;
+    color: var(--dim); background: rgba(120, 150, 200, .1);
+    border: 1px solid var(--line);
+  }
+  .ruletabs .rtab:hover { color: var(--text); border-color: var(--line-2); }
+  .ruletabs .rtab.active {
+    color: #0b101c; font-weight: 600;
+    background: var(--gold); border-color: var(--gold);
+  }
+  .rulebody {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    padding-right: 4px; margin-bottom: 12px;
+  }
+  .ruleitem {
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 11px; background: rgba(10, 16, 28, .72);
+  }
+  .ruleitem > b {
+    display: block; color: var(--gold); font-size: 12.5px;
+    font-weight: 600; margin-bottom: 3px;
+  }
+  .ruleitem > span { display: block; font-size: 11.5px; line-height: 1.7; color: #b8c8e2; }
+  .ruleitem .rulehint { display: block; margin-top: 4px; font-size: 11px; color: #7f92b3; }
+  .rulegroup {
+    font-size: 12px; color: var(--gold); letter-spacing: 2px;
+    margin: 4px 0 0; padding-top: 4px;
+  }
+
   .abilitydialog { width: min(720px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
   .abilitydialog h2 { font-size: 17px; font-weight: 500; letter-spacing: 1px; }
   .abilitydialog p.sub { font-size: 11.5px; color: var(--dim); margin: 6px 0 12px; line-height: 1.7; }
@@ -1729,7 +1769,7 @@
     .deckline .deckcount { font-size: 12px; }
     .deckline .decksub { font-size: 10.5px; margin-top: 2px; }
     .deckline .btn { font-size: 11px; padding: 5px 10px; }
-    .dialog .actions { margin-top: 8px; }
+    .dialog .actions { margin-top: 8px; flex-wrap: wrap; }
     .dialog .actions .btn { font-size: 12px; padding: 7px 14px; }
   }
 
@@ -1840,6 +1880,12 @@
     .mulligan-who { margin-bottom: 8px; font-size: 11px; }
     .mulligan-cards { min-height: 0; gap: 10px; margin-bottom: 10px; padding: 4px; }
     .mulligan-cards .card { --slot-w: 92px; --slot-h: 130px; }
+    /* 术语目录：横屏时压掉标题留白，把高度让给可滚动的正文 */
+    .rulesdialog { max-height: 96dvh; padding: 12px 14px; }
+    .rulesdialog p.sub { margin: 4px 0 8px; }
+    .ruletabs { padding-bottom: 6px; margin-bottom: 6px; }
+    .rulebody { gap: 6px; margin-bottom: 8px; }
+    .ruleitem { padding: 7px 9px; }
   }
 
   /* =========================================================================
@@ -2137,7 +2183,8 @@
       </div>
     </div>
     <div class="actions">
-      <button class="btn" id="abilityBtn">查看所有阵营能力</button>
+      <button class="btn" id="rulesBtn">术语 / 规则</button>
+      <button class="btn" id="abilityBtn">阵营能力</button>
       <button class="btn primary" id="startBtn">开始对战</button>
     </div>
   </div>
@@ -2186,6 +2233,19 @@
       <button class="btn" id="deckReset">恢复默认</button>
       <button class="btn danger" id="deckClear">全部清空</button>
       <button class="btn primary" id="deckDone">保存并关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 首页的术语目录 / 规则介绍：关键词与阵营资源都从数据里生成，避免和卡面说明打架 -->
+<div class="overlay hidden" id="rulesOverlay">
+  <div class="dialog rulesdialog">
+    <h2>术语目录与规则介绍</h2>
+    <p class="sub">影之诗基底的卡牌对战：先看基础流程，再按目录查关键词与阵营资源。</p>
+    <div class="ruletabs" id="ruleTabs"></div>
+    <div class="rulebody" id="ruleBody"></div>
+    <div class="actions">
+      <button class="btn" id="rulesClose">关闭</button>
     </div>
   </div>
 </div>

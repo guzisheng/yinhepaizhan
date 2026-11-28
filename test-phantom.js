@@ -75,7 +75,7 @@ console.log('测试 3：效果入场的 lv999 不能攻击牌手');
   const lv = s.players[0].field[0];
   assert(lv.noLeaderAttack === true, '被效果入场时打脸限制生效');
   assert(E.canHitLeader(s, 0, lv.uid) === false, '不能攻击敌方牌手');
-  assert(lv.keywords.indexOf('rush') >= 0 && lv.keywords.indexOf('guard') >= 0, '保留突击与守护');
+  assert(lv.keywords.indexOf('rush') >= 0 && lv.keywords.indexOf('guard') >= 0, '保留突袭与守护');
   assert(lv.effectProof === true, '无法被指定效果破坏');
 }
 

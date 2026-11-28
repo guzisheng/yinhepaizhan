@@ -254,7 +254,7 @@
       attack: 9, health: 9, traits: ['星核猎手'], hunter: true, effectProof: true,
       noLeaderAttackFromEffect: true,
       keywords: ['rush', 'guard'],
-      text: '突击。守护。无法被指定效果破坏。由于其他卡牌效果入场时无法攻击敌方牌手。入场时：从「幻造·爆爆爆炸蛋」「幻造·怪怪怪味豆」「幻造·超超超大剑」中随机2张加入手牌。被翻开时：对所有敌方角色造成x点伤害（x=预见区数量的一半）。攻击时同样。敌方角色因本卡攻击效果退场时，对敌方牌手造成1点。',
+      text: '突袭。守护。无法被指定效果破坏。由于其他卡牌效果入场时无法攻击敌方牌手。入场时：从「幻造·爆爆爆炸蛋」「幻造·怪怪怪味豆」「幻造·超超超大剑」中随机2张加入手牌。被翻开时：对所有敌方角色造成x点伤害（x=预见区数量的一半）。攻击时同样。敌方角色因本卡攻击效果退场时，对敌方牌手造成1点。',
       onEnter: function (s, p) {
         const pool = ['phantom_bomb', 'phantom_bean', 'phantom_sword'];
         for (let i = pool.length - 1; i > 0; i--) {
@@ -351,7 +351,7 @@
     {
       id: 'firefly', name: '向火飞萤·流萤', faction: 'starhunter', type: 'follower', cost: 5,
       attack: 2, health: 5, traits: ['星核猎手'], hunter: true, keywords: ['rush', 'guard'],
-      text: '突击。守护。攻击击杀角色后可额外攻击1次。被翻开时：对随机一个敌方角色造成2点伤害并附加1层灼烧。打出效果：对所有敌方角色附加两层灼烧。回合结束时：将本牌的血量恢复至上限。',
+      text: '突袭。守护。攻击击杀角色后可额外攻击1次。被翻开时：对随机一个敌方角色造成2点伤害并附加1层灼烧。打出效果：对所有敌方角色附加两层灼烧。回合结束时：将本牌的血量恢复至上限。',
       onReveal: function (s, p) {
         const enemy = s.players[1 - p].field.filter(function (c) {
           return E.getDef(c).type === 'follower' && !c.stealth;
@@ -418,7 +418,7 @@
         const has = state.players[player].field.some(function (c) { return c.defId === 'silver_wolf_999'; });
         return has ? 0 : 999;
       },
-      text: '可能性。守护。突击。被翻开时：将一张银狼·lv999加入手牌。无法被效果消失/破坏/选中/造成伤害/洗回牌库/效果无效。场上有银狼·lv999时，变为0费。入场效果：选择一个我方场上的银狼·lv999，使其消失，并使场上其他角色和道具牌全部被破坏，每破坏一张牌+1/+1。退场效果：将一张银狼·lv999加入手牌。',
+      text: '可能性。守护。突袭。被翻开时：将一张银狼·lv999加入手牌。无法被效果消失/破坏/选中/造成伤害/洗回牌库/效果无效。场上有银狼·lv999时，变为0费。入场效果：选择一个我方场上的银狼·lv999，使其消失，并使场上其他角色和道具牌全部被破坏，每破坏一张牌+1/+1。退场效果：将一张银狼·lv999加入手牌。',
       onReveal: function (s, p) { FX.addToHand(s, p, 'silver_wolf_999', 1); },
       needChoice: function (s, p, card) {
         return {
@@ -511,7 +511,7 @@
     {
       id: 'true_stingbug', token: true, name: '真蛰虫', faction: 'starhunter', type: 'follower', cost: 2,
       attack: 2, health: 1, traits: ['召唤物'], keywords: ['rush'],
-      text: '突击。退场效果：对所有角色和牌手造成1点伤害。',
+      text: '突袭。退场效果：对所有角色和牌手造成1点伤害。',
       onExit: function (s, p) {
         for (let side = 0; side < 2; side++) {
           for (const c of s.players[side].field.slice()) {
@@ -542,7 +542,7 @@
     {
       id: 'final_cats', name: '终末的群猫', faction: 'starhunter', type: 'follower', cost: 2,
       attack: 1, health: 1, traits: ['星核猎手'], hunter: true, keywords: ['rush'],
-      text: '突击。入场效果：召唤一张终末的群猫。退场效果：翻开一张牌。',
+      text: '突袭。入场效果：召唤一张终末的群猫。退场效果：翻开一张牌。',
       onEnterFromHand: function (s, p) { FX.summon(s, p, 'final_cats', 1); },
       onExit: function (s, p) { FX.revealTop(s, p, 1); }
     },

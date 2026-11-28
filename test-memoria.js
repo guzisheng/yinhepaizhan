@@ -121,7 +121,7 @@ console.log('测试 4b：昔涟在手牌时消耗忆质会让本牌双倍减费'
   E.playCard(s, 0, spell.uid, [a.uid, b.uid]);
   assert(s.players[0].memory === 3, '梦境交织仍只消耗2忆质');
   assert(E.effectiveCost(x, 0) === 20, '昔涟按消耗2忆质的双倍减费：24→20');
-  assert(x.keywords.indexOf('rush') >= 0 && x.keywords.indexOf('guard') >= 0, '昔涟具有守护与突击');
+  assert(x.keywords.indexOf('rush') >= 0 && x.keywords.indexOf('guard') >= 0, '昔涟具有守护与突袭');
 }
 
 console.log('测试 4c：昔涟双倍减费不递归且场上不触发');

@@ -73,7 +73,7 @@
     neutral: '140, 158, 184'
   };
   const KEYWORD_NAME = {
-    rush: '突击', storm: '极速', guard: '守护', stealth: '潜伏',
+    rush: '突袭', storm: '极速', guard: '守护', stealth: '潜伏',
     lifesteal: '噬血', ignoreGuard: '无视守护', untargetable: '不会被效果选中',
     effectProof: '效果免疫',
     damageReduce: '减伤', damageImmune: '伤害免疫',
@@ -82,7 +82,7 @@
 
   // 关键词解释：卡牌详情里按牌上实际拥有的关键词逐条展开，省得记规则
   const KEYWORD_TIP = {
-    rush: '突击：入场当回合可以攻击敌方角色，但不能攻击牌手',
+    rush: '突袭：入场当回合可以攻击敌方角色，但不能攻击牌手',
     storm: '极速：入场当回合就能攻击，包括牌手',
     guard: '守护：敌方必须先攻击守护角色',
     lifesteal: '噬血：造成伤害时，牌手回复等量生命',
@@ -96,9 +96,55 @@
   };
 
   // 「美学底本」这类挂在角色身上的常驻效果，卡面上没有第二份文案，
-  // 所以在浮窗/大图里原地展开一遍：写清触发时机，玩家才不会拿突袭角色去撞人然后以为坏了。
-  const AESTHETICS_TIP = '美学底本：该角色攻击敌方牌手时，若我方有未进阶的鉴映珍珠·真珠，' +
-    '消耗1点资本使其中1个自动进阶；随后每有1个已进阶的真珠，获得1点资本。攻击角色时不触发。';
+  // 所以在浮窗/大图里原地展开一遍，写清它挂在谁身上、具体做什么。
+  const AESTHETICS_TIP = '美学底本：该角色攻击时（攻击敌方角色或牌手都算），' +
+    '若我方有未进阶的鉴映珍珠·真珠，消耗1点资本使其中1个自动进阶；' +
+    '随后每有1个已进阶的真珠，获得1点资本。';
+
+  // 首页「术语 / 规则」目录。关键词与阵营能力直接复用卡面提示和 FACTIONS，
+  // 改卡面文案时这里自动跟着变，不会两边说两套话。
+  const RULE_SECTIONS = [
+    {
+      id: 'basic', title: '对局基础',
+      items: [
+        ['胜利条件', '牌手初始 20 点生命，降到 0 即判负。需要抽牌而牌组已空时同样判负（少数卡反过来以此获胜）。'],
+        ['牌组与构筑', '牌组正好 40 张，同名卡最多 3 张；衍生牌（无编号）不能编入。'],
+        ['开局与调度', '随机先后手：先手抽 4 张、后手抽 5 张。开局可点选要换掉的牌并确认，洗回后重抽同样数量，也可以全部保留。'],
+        ['费用', '每回合开始费用上限 +1 并把费用补满，基础上限 10。卡牌效果可以抬高上限，但「只抬上限、不回费」；未用完的费用不保留到下回合。'],
+        ['手牌与战场', '手牌上限 9 张，超出的牌会直接进弃牌区；每方场上最多 5 个角色 / 道具。'],
+        ['回合流程', '回合开始 → 抽牌与结算持续效果 → 出牌 / 攻击 / 进阶 → 按空格或点「结束回合」结算回合结束效果并交给对手。']
+      ]
+    },
+    {
+      id: 'keyword', title: '关键词',
+      items: Object.keys(KEYWORD_TIP).map(function (k) {
+        return [KEYWORD_NAME[k] || k, KEYWORD_TIP[k]];
+      })
+    },
+    {
+      id: 'timing', title: '进阶与时机',
+      items: [
+        ['进阶解锁', '按各自回合数算：先手第 5 回合起、后手第 4 回合起。先手 2 点、后手 3 点进阶次数，每回合最多手动进阶 1 次。'],
+        ['进阶效果', '进阶后攻击 / 生命各 +1；本回合入场的角色进阶后获得「突进」，可以打敌方角色但仍不能打牌手。已经攻击过的角色不会因进阶恢复攻击次数。'],
+        ['自动进阶', '由卡牌效果强制进阶不消耗进阶次数，也不占每回合 1 次的限制，但同样会触发「进阶时」能力。'],
+        ['入场时 / 打出效果', '「入场时」任何方式入场都会触发；「打出效果」「从手牌打出时」只在从手牌打出时触发。'],
+        ['攻击时 / 交战时 / 被攻击时', '「攻击时」是我方主动攻击时触发；「交战时」攻防双方都会触发；「被攻击时」只有防守方触发。'],
+        ['美学底本', AESTHETICS_TIP],
+        ['效果追击', '满足条件后立刻追加的一次攻击，属于卡牌效果攻击，不受「本回合入场不能打牌手」限制。'],
+        ['衍生牌', '没有编号的牌由卡牌效果生成，不能编入牌组；「置入牌库再使用」的牌不在手牌里也可能被效果打出。']
+      ]
+    },
+    {
+      id: 'faction', title: '阵营资源',
+      items: FACTIONS.map(function (f) {
+        return {
+          term: f.name + ' · ' + f.mech,
+          desc: f.ability,
+          hint: f.tip
+        };
+      })
+    }
+  ];
 
   // 卡面上的小图标：攻击力用剑，生命值用盾（比纯数字好认）
   const ICON = {
@@ -202,7 +248,7 @@
 
     if (targetIsLeader) {
       if (mustHitGuard || attacker.noLeaderAttack) return false;
-      // 本回合入场的角色（突击 / 进阶突进）只能攻击敌方角色
+      // 本回合入场的角色（突袭 / 进阶突进）只能攻击敌方角色
       if (E.canHitLeader && !E.canHitLeader(state, PLAYER, attacker.uid)) return false;
       return true;
     }
@@ -412,6 +458,45 @@
   function closeAbility() {
     abilityOpen = false;
     $('abilityOverlay').classList.add('hidden');
+  }
+
+  // ---------------------------------------------------------------------------
+  // 首页「术语 / 规则」目录
+  // ---------------------------------------------------------------------------
+  let rulesOpen = false;
+  let rulesTab = 'basic';
+
+  function renderRules() {
+    const tabs = $('ruleTabs');
+    const body = $('ruleBody');
+    if (!tabs || !body) return;
+    tabs.innerHTML = '';
+    RULE_SECTIONS.forEach(function (sec) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rtab' + (sec.id === rulesTab ? ' active' : '');
+      b.textContent = sec.title;
+      b.onclick = function (e) { e.stopPropagation(); rulesTab = sec.id; renderRules(); };
+      tabs.appendChild(b);
+    });
+    const sec = RULE_SECTIONS.filter(function (s) { return s.id === rulesTab; })[0] || RULE_SECTIONS[0];
+    body.innerHTML = sec.items.map(function (it) {
+      const term = Array.isArray(it) ? it[0] : it.term;
+      const desc = Array.isArray(it) ? it[1] : it.desc;
+      const hint = Array.isArray(it) ? '' : (it.hint || '');
+      return '<div class="ruleitem"><b>' + escapeHtml(term) + '</b><span>' + escapeHtml(desc) + '</span>' +
+        (hint ? '<span class="rulehint">' + escapeHtml(hint) + '</span>' : '') + '</div>';
+    }).join('');
+  }
+
+  function openRules() {
+    rulesOpen = true;
+    renderRules();
+    $('rulesOverlay').classList.remove('hidden');
+  }
+  function closeRules() {
+    rulesOpen = false;
+    $('rulesOverlay').classList.add('hidden');
   }
 
   // ---------------------------------------------------------------------------
@@ -1397,12 +1482,6 @@
     // 外观类常驻效果紧跟卡面效果：手机横屏浮窗要滚动，放后面等于玩家看不到
     if (card.aesthetics) {
       html += '<div class="fp-note aes">' + escapeHtml(AESTHETICS_TIP) + '</div>';
-      // 突击 / 本回合入场的角色打不了牌手 —— 这正是「挂了美学底本却没触发」的常见原因
-      if (loc.zone === 'field' && mine && E.canHitLeader &&
-          !E.canHitLeader(state, PLAYER, card.uid)) {
-        html += '<div class="fp-note aes">现在无法攻击敌方牌手（突击或本回合入场），' +
-          '所以暂时触发不了。</div>';
-      }
     }
 
     const canEvolveNow = def.type === 'follower' && loc.zone === 'field' && mine && !card.evolved &&
@@ -2299,7 +2378,7 @@
       return '预见区与牌组对调（牌组 ' + l.deck + ' / 预见区 ' + l.foresight + '）';
     },
     autoEvolve: function (l) { return '「' + nameOfDefId(l.defId) + '」自动进阶'; },
-    // 美学底本（鉴知）：触发时机只有「攻击敌方牌手」，所以日志里要说清这一句，
+    // 美学底本（鉴知）：任意攻击都会触发，日志说清它做了什么，
     // 否则玩家看到「发动了」但数值没变，还是会觉得没生效。
     aesthetics: function (l) {
       if (!l.pearlCount) return '「美学底本」：我方场上没有真珠，未产生效果';
@@ -3250,6 +3329,12 @@
       renderFactionInfo();
     });
 
+    // 术语 / 规则：首页目录
+    $('rulesBtn').onclick = function (e) { e.stopPropagation(); openRules(); };
+    $('rulesClose').onclick = function (e) { e.stopPropagation(); closeRules(); };
+    $('rulesOverlay').addEventListener('click', function (e) {
+      if (e.target === $('rulesOverlay')) closeRules();
+    });
     // 阵营能力：开局界面看全部，战斗中点双方标签也能看
     $('abilityBtn').onclick = function (e) { e.stopPropagation(); openAbility(); };
     $('abilityClose').onclick = function (e) { e.stopPropagation(); closeAbility(); };
@@ -3299,6 +3384,7 @@
       if (e.key === 'Escape') {
         // Esc 逐层退出：先关弹窗，再退选择流程，最后退选中/攻击状态
         if (playRevealCb) { closePlayReveal(); return; }
+        if (rulesOpen) { closeRules(); return; }
         if (abilityOpen) { closeAbility(); return; }
         if (cardPopOpen()) { hideCardPop(); return; }
         if (infoCard) { closeCardInfo(); return; }
@@ -3368,7 +3454,7 @@
   //   ?demo=choice       开局并进入「双轨难题」的选项选择
   //   ?demo=target       开局并进入「零分！」的选目标
   //   ?demo=multi        开局并进入「开拓同行·裁决」的双选目标
-  //   ?demo=rush         开局并打出一个突击角色（验证「本回合不能打牌手」）
+  //   ?demo=rush         开局并打出一个突袭角色（验证「本回合不能打牌手」）
   //   ?demo=deck         直接打开牌组编辑器
   //   ?demo=decksave     自动组满 40 张 → 点「完成」→ 校验保存结果（&&mode=asis|swap|clear、&fac=<阵营>）
   //   ?demo=reveal       星核猎手内战，翻开两张（验证翻开选择弹窗 + 预见区）
@@ -3381,7 +3467,7 @@
     if (typeof location !== 'undefined') {
       const q = location.search || '';
       // 注意替代顺序：decksave 必须排在 deck 前面，否则会被 deck 抢先匹配
-      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|aesthetics|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
+      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|aesthetics|rules|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
       // ?demo=decksave：自动组满 40 张 → 点「完成」→ 重开编辑器，把结果写进 document.title。
       // 用于在真实浏览器里验证牌组保存链路（UI 层唯一会写 localStorage 的地方）。
       if (dm && dm[1] === 'decksave') {
@@ -3553,6 +3639,11 @@
             render();
             revealEnemyPlay(c, function () {}, /[?&]hold=1/.test(q));
           } catch (e) { /* 演示用 */ }
+          return;
+        }
+        // ?demo=rules：直接打开首页术语 / 规则目录（便于截图与排版检查）
+        if (kind === 'rules') {
+          openRules();
           return;
         }
         // ?demo=aesthetics：账账挂上「美学底本」并弹出浮窗（验证徽标 / 说明文案）

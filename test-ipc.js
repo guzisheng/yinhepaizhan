@@ -153,9 +153,8 @@ console.log('测试 6：鉴知给1资本与美学底本');
   assert(target.aesthetics === true, '角色获得美学底本');
 }
 
-console.log('测试 6b：美学底本只在「攻击敌方牌手」时触发');
+console.log('测试 6b：美学底本任意攻击都触发（打角色也算）');
 {
-  // 挂上美学底本的账账去打敌方角色：不触发，也不该扣资本
   const s = setup();
   s.players[0].field.length = 0;
   E.FX.summon(s, 0, 'numby', 1);
@@ -173,9 +172,30 @@ console.log('测试 6b：美学底本只在「攻击敌方牌手」时触发');
   numby.enteredTurn = -99;
   const capBefore = s.players[0].capital;
   E.attack(s, 0, numby.uid, foe.uid);
-  assert(pearl.evolved === false, '攻击角色不进阶真珠');
-  assert(s.players[0].capital === capBefore + 1, '只拿到账账自己的1资本，美学底本没发动');
-  assert(!s.log.some(function (l) { return l.type === 'aesthetics'; }), '没有发出美学底本事件');
+  assert(pearl.evolved === true, '攻击敌方角色也进阶真珠');
+  const ev = s.log.filter(function (l) { return l.type === 'aesthetics'; }).pop();
+  assert(!!ev && ev.advanced === 1, '攻击角色同样发出美学底本事件');
+  assert(s.players[0].capital > capBefore + 1, '除了账账自己的1资本还拿到了美学底本的收益');
+}
+
+console.log('测试 6b2：突袭角色入场当回合撞角色也能触发美学底本');
+{
+  const s = setup();
+  s.players[0].field.length = 0;
+  s.players[1].field.length = 0;
+  E.FX.summon(s, 0, 'numby', 1);          // 本回合入场，带突袭
+  E.FX.summon(s, 0, 'pearl', 1);
+  const numby = s.players[0].field[0];
+  const ins = give(s, 0, 'insight');
+  energy(s, 0, 10);
+  E.playCard(s, 0, ins.uid, undefined, { targets: [numby.uid] });
+  const guard = E.makeCard('neutral_scout');
+  E.enterField(s, 1, guard, false);
+  numby.canAttack = true;
+  assert(E.canHitLeader(s, 0, numby.uid) === false, '入场当回合确实不能打牌手');
+  E.attack(s, 0, numby.uid, guard.uid);
+  assert(s.log.some(function (l) { return l.type === 'aesthetics'; }),
+    '不能打脸没关系，撞角色照样触发美学底本');
 }
 
 console.log('测试 6c：攻击牌手时美学底本自动进阶真珠并给资本');
@@ -446,7 +466,7 @@ console.log('测试 13b：戏浪沙金·砂金 2/2/2');
   E.playCard(s, 0, a.uid);
   assert(E.CARD_DEFS.aventurine_summer.cost === 2 && a.attack === 2 && a.health === 2,
     '砂金数值是 2/2/2');
-  assert(ally.keywords.indexOf('rush') >= 0, '入场使场上所有角色获得突击');
+  assert(ally.keywords.indexOf('rush') >= 0, '入场使场上所有角色获得突袭');
   assert(s.players[0].capital === 6, '入场消耗 4 点资本');
   assert(s.players[0].heat === 2, '入场使牌手获得 2 点热意');
   assert(a.stealth === true, '入场获得潜伏');
@@ -537,7 +557,7 @@ console.log('测试 16：托帕入场消耗2资本给账账+1/+0，进阶重触�
   assert(!!numby, '召唤了账账');
   assert(numby.attack === 2, '账账获得+1/+0（1→2）');
   assert(s.players[0].capital === 3, '消耗2资本（5→3，进阶未触发）');
-  assert(t.keywords.indexOf('rush') >= 0, '托帕带突击');
+  assert(t.keywords.indexOf('rush') >= 0, '托帕带突袭');
   const capBefore = s.players[0].capital;
   // 托帕写的是「进阶效果」，只在手动进阶时发动；自动进阶不触发
   s.turn = 5;

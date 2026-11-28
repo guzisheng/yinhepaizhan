@@ -76,7 +76,8 @@ console.log('我方能量/进阶在我方条:',
 [['日志折叠样式', /\.logside\.collapsed\s*\{/],
  ['两格进阶样式', /\.evolvecell\.on\s*\{/],
  ['手机端媒体查询', /@media\s*\(max-width:\s*760px\)/],
- ['横屏媒体查询', /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*520px\)/],
+ // 断点从 520 调到 560 后这里也要跟着放宽，两个值都算通过
+ ['横屏媒体查询', /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*5(20|60)px\)/],
  ['阵营资源条样式', /\.sidemeter\s*\{/]].forEach(([name, re]) => {
   console.log(name + ':', re.test(html) ? '有' : '缺失');
 });

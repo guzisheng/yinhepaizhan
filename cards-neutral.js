@@ -321,7 +321,7 @@
       id: 'curio_true_mech', name: '真实机兵', faction: 'neutral', type: 'follower', cost: 5,
       traits: ['奇物'],
       attack: 5, health: 5,
-      text: '打出效果：若我方场上还有其他角色，本角色获得突击。',
+      text: '打出效果：若我方场上还有其他角色，本角色获得突袭。',
       onEnterFromHand: function (s, p, card) {
         const others = s.players[p].field.filter(function (c) {
           return c.uid !== card.uid && E.getDef(c).type === 'follower';
@@ -453,7 +453,7 @@
     {
       id: 'titan_prince_mydei', name: '不死的王储·迈德漠斯', faction: 'neutral', type: 'follower', cost: 3,
       attack: 2, health: 2, traits: ['泰坦'], keywords: ['rush'],
-      text: '突击。在场时：我方牌手回血时，本牌+1/+1（每回合最多3次）。打出效果：回复牌手1点血量。退场效果：下下个回合开始时，召唤一个「不死的王储·迈德漠斯」（本效果同时只存在一个）。进阶效果：获得极速，回复牌手1点血量。',
+      text: '突袭。在场时：我方牌手回血时，本牌+1/+1（每回合最多3次）。打出效果：回复牌手1点血量。退场效果：下下个回合开始时，召唤一个「不死的王储·迈德漠斯」（本效果同时只存在一个）。进阶效果：获得极速，回复牌手1点血量。',
       onLeaderHeal: function (s, p, card) {
         if (card.healBuffTurn !== s.turn) {
           card.healBuffTurn = s.turn;

@@ -29,7 +29,7 @@
     {
       id: 'cloudrider', name: '云骑军', faction: 'xianzhou', type: 'follower', cost: 1,
       attack: 1, health: 1, keywords: ['rush'],
-      text: '突击。攻击时：若协作不低于5，回复牌手1点血量。',
+      text: '突袭。攻击时：若协作不低于5，回复牌手1点血量。',
       onAttack: function (s, p) {
         if (coop(s, p) >= 5) FX.healLeader(s, p, 1);
       }
@@ -41,7 +41,7 @@
     {
       id: 'yanqing', name: '云骑军骁卫·彦卿', faction: 'xianzhou', type: 'follower', cost: 3,
       attack: 3, health: 1, keywords: ['rush'],
-      text: '突击。打出效果：召唤1个云骑军。进阶效果：将一张「飞剑」加入手牌，若协作不少于10，额外加入一张「飞剑」，若不少于20，获得极速。',
+      text: '突袭。打出效果：召唤1个云骑军。进阶效果：将一张「飞剑」加入手牌，若协作不少于10，额外加入一张「飞剑」，若不少于20，获得极速。',
       onEnterFromHand: function (s, p) { FX.summon(s, p, 'cloudrider', 1); },
       onAdvance: function (s, p, card) {
         FX.addToHand(s, p, 'flying_sword', 1);
@@ -109,7 +109,7 @@
     {
       id: 'sushang', name: '云骑军新秀·素裳', faction: 'xianzhou', type: 'follower', cost: 2,
       attack: 2, health: 3, keywords: ['rush'],
-      text: '突击。打出效果：协作加1。攻击时：协作加1。进阶效果：将一张「轩辕剑斩」加入手牌。',
+      text: '突袭。打出效果：协作加1。攻击时：协作加1。进阶效果：将一张「轩辕剑斩」加入手牌。',
       onEnterFromHand: function (s, p) { addCoop(s, p, 1); },
       onAttack: function (s, p) { addCoop(s, p, 1); },
       onAdvance: function (s, p) { FX.addToHand(s, p, 'xuanyuan_slash', 1); }
@@ -215,7 +215,7 @@
     {
       id: 'dan_heng_imbibitor', name: '饮月龙尊·丹恒', faction: 'xianzhou', type: 'follower', cost: 5,
       attack: 4, health: 6, traits: ['龙尊', '云上五骁'], keywords: ['rush'],
-      text: '突击。在场时，使用「云吟术」时额外生效一次。打出效果：将2张云吟术加入手牌。进阶效果：使手牌中所有「云吟术」减少2费。',
+      text: '突袭。在场时，使用「云吟术」时额外生效一次。打出效果：将2张云吟术加入手牌。进阶效果：使手牌中所有「云吟术」减少2费。',
       onEnterFromHand: function (s, p) { FX.addToHand(s, p, 'cloud_melody', 2); },
       onAdvance: function (s, p) { FX.reduceCostByDefId(s, p, 'cloud_melody', 2); },
       onSpellExtra: function (s, p, card, spell) { return spell.defId === 'cloud_melody'; }
@@ -243,7 +243,7 @@
     {
       id: 'jingliu', name: '无罅飞光·镜流', faction: 'xianzhou', type: 'follower', cost: 6,
       attack: 3, health: 3, traits: ['剑首', '云上五骁'], keywords: ['rush'],
-      text: '突击。入场时：若协作不低于10，攻击力提高2。攻击时，消耗2点牌手血量，本回合攻击力+2。进阶效果：将一张「转魄」加入手牌。',
+      text: '突袭。入场时：若协作不低于10，攻击力提高2。攻击时，消耗2点牌手血量，本回合攻击力+2。进阶效果：将一张「转魄」加入手牌。',
       onEnter: function (s, p, card) {
         if (coop(s, p) >= 10) card.attack += 2;
       },
@@ -300,7 +300,7 @@
     {
       id: 'wang_qi', token: true, name: '王棋', faction: 'xianzhou', type: 'follower', cost: 1,
       attack: 1, health: 1, traits: ['召唤物'], keywords: ['rush'],
-      text: '突击。退场时：抽一张牌并回复1点费用。',
+      text: '突袭。退场时：抽一张牌并回复1点费用。',
       onExit: function (s, p) {
         FX.draw(s, p, 1);
         FX.gainEnergy(s, p, 1);
@@ -327,7 +327,7 @@
     {
       id: 'char_titan_heserion', name: '锐利的剑旗·海瑟音', faction: 'xianzhou', type: 'follower', cost: 2,
       attack: 1, health: 1, traits: ['泰坦'], keywords: ['rush', 'lifesteal'],
-      text: '突击。噬血。由于其他卡牌效果加入手牌时，+1/+1。打出效果：使所有敌方角色附加1层裂伤；若协作不低于10，再+1/+1。进阶效果：抽取一张2费角色卡，若其为征服的凯撒·刻律德菈，本牌获得极速。',
+      text: '突袭。噬血。由于其他卡牌效果加入手牌时，+1/+1。打出效果：使所有敌方角色附加1层裂伤；若协作不低于10，再+1/+1。进阶效果：抽取一张2费角色卡，若其为征服的凯撒·刻律德菈，本牌获得极速。',
       onAddedToHand: function (s, p, card) {
         card.attack += 1;
         card.health += 1;

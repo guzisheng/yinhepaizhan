@@ -44,13 +44,12 @@
   }
 
   // 「美学底本」：鉴知赋予的常驻效果。
-  // 触发时机只有「攻击敌方牌手」——攻击角色不触发，这一点必须写进卡面：
-  // 玩家以前最容易踩的坑就是拿账账去撞对面角色，然后以为效果坏了。
-  // 另外无论有没有真珠都要发一个 events，日志里得看得见「发动了」，
+  // 任意攻击都触发——攻击敌方角色和攻击牌手都算，突袭角色入场当回合撞人也算。
+  // 另外无论有没有真珠都要发一个事件，日志里得看得见「发动了」，
   // 否则「场上没有真珠 → 什么都没发生」和「根本没挂上效果」在界面上长得一模一样。
   function giveAesthetics(card) {
     card.aesthetics = true;
-    card.onAttackLeader = function (s, p, self) {
+    card.onAttackAny = function (s, p, self) {
       const field = s.players[p].field;
       const pearls = field.filter(function (c) { return c.defId === 'pearl'; });
       const fresh = pearls.filter(function (c) { return !c.evolved; });
@@ -105,7 +104,7 @@
     },
     {
       id: 'insight', token: true, name: '鉴知', faction: 'ipc', type: 'spell', cost: 1,
-      text: '使牌手获得1点资本。选择一个真珠以外的我方角色，使其获得「美学底本」：该角色攻击敌方牌手时，若我方有未进阶的鉴映珍珠·真珠，消耗1点资本使其中1个自动进阶；随后每有1个已进阶的真珠，获得1点资本。',
+      text: '使牌手获得1点资本。选择一个真珠以外的我方角色，使其获得「美学底本」：该角色攻击时，若我方有未进阶的鉴映珍珠·真珠，消耗1点资本使其中1个自动进阶；随后每有1个已进阶的真珠，获得1点资本。',
       needChoice: function (s, p) {
         return {
           kind: 'target', count: 1,
@@ -131,14 +130,14 @@
     {
       id: 'topaz', name: '催讨黄玉·托帕', faction: 'ipc', type: 'follower', cost: 2,
       attack: 2, health: 1, traits: ['石心十人'], keywords: ['rush'],
-      text: '突击。打出效果：召唤一张「账账」，消除一点负债；随后消耗2资本，使所有账账获得+1/+0。进阶效果：触发一次打出效果。',
+      text: '突袭。打出效果：召唤一张「账账」，消除一点负债；随后消耗2资本，使所有账账获得+1/+0。进阶效果：触发一次打出效果。',
       onEnterFromHand: function (s, p) { topazEntrance(s, p); },
       onAdvance: function (s, p) { topazEntrance(s, p); }
     },
     {
       id: 'numby', token: true, name: '账账', faction: 'ipc', type: 'follower', cost: 2,
       attack: 1, health: 1, traits: ['召唤物'], keywords: ['rush'],
-      text: '突击。攻击时：获得1点资本。退场效果：抽一张牌。',
+      text: '突袭。攻击时：获得1点资本。退场效果：抽一张牌。',
       onAttack: function (s, p) { FX.gainCapital(s, p, 1, 'numby'); },
       onLeave: function (s, p) { FX.draw(s, p, 1); }
     },
@@ -357,7 +356,7 @@
     {
       id: 'aventurine_summer', name: '戏浪沙金·砂金', faction: 'ipc', type: 'follower', cost: 2,
       attack: 2, health: 2, traits: ['石心十人'],
-      text: '在场时，我方角色攻击时或被攻击时，消耗1点资本，使牌手获得1点热意。打出效果：使我方场上所有角色获得突击，消耗4点资本，使牌手获得2点热意并获得潜伏。进阶效果：在场时效果获得的热意提高一点并获得「All in！敬炽烈一夏」。',
+      text: '在场时，我方角色攻击时或被攻击时，消耗1点资本，使牌手获得1点热意。打出效果：使我方场上所有角色获得突袭，消耗4点资本，使牌手获得2点热意并获得潜伏。进阶效果：在场时效果获得的热意提高一点并获得「All in！敬炽烈一夏」。',
       onEnterFromHand: function (s, p, card) {
         for (const c of s.players[p].field) {
           if (E.getDef(c).type === 'follower' && c.keywords.indexOf('rush') < 0) c.keywords.push('rush');

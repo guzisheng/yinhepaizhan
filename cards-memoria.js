@@ -290,7 +290,7 @@
       id: 'xilian', name: '最初的或是最末的·昔涟', faction: 'memoria', type: 'follower', cost: 24,
       attack: 1, health: 13, traits: ['无漏净子', '泰坦'],
       keywords: ['guard', 'rush'], noVanishInHand: true,
-      text: '守护。突击。在手牌中时无法被效果消失。消耗忆质时，使本牌减少双倍的费用。生命值变动时，德谬歌的生命值相应变动。入场时召唤「德谬歌」，并与其进入双人舞状态。进阶时：获得一张「■■」之诗。',
+      text: '守护。突袭。在手牌中时无法被效果消失。消耗忆质时，使本牌减少双倍的费用。生命值变动时，德谬歌的生命值相应变动。入场时召唤「德谬歌」，并与其进入双人舞状态。进阶时：获得一张「■■」之诗。',
       onMemorySpendInHand: function (s, p, card, amount) {
         // 「使本牌减少双倍的费用」：手牌中的昔涟按本次消耗的 2 倍减费。
         card.costMod = (card.costMod || 0) - amount * 2;
@@ -396,7 +396,7 @@
     {
       id: 'golden_blood', name: '金血忆灵·裁定忘却之形', faction: 'memoria', type: 'follower', cost: 8,
       attack: 8, health: 8, traits: ['忆灵'], keywords: ['rush', 'damageReduce'], damageReduce: 1,
-      text: '突击。受到的伤害-1。打出效果：消耗6忆质，召唤2个「金血忆灵·雏形」。进阶效果：消耗6忆质，召唤1个「金血忆灵·翼蛇形」。',
+      text: '突袭。受到的伤害-1。打出效果：消耗6忆质，召唤2个「金血忆灵·雏形」。进阶效果：消耗6忆质，召唤1个「金血忆灵·翼蛇形」。',
       onEnterFromHand: function (s, p) {
         if (payMem(s, p, 6, 'golden_blood')) FX.summon(s, p, 'golden_blood_hatchling', 2);
       },
@@ -479,7 +479,7 @@
     {
       id: 'char_titan_xiadie', name: '死亡的葬仪·遐蝶', faction: 'memoria', type: 'follower', cost: 4,
       attack: 4, health: 4, traits: ['泰坦'], keywords: ['rush', 'poison'],
-      text: '死毒。突击。我方牌手血量下降时，本牌的费用下降血量下降值的一半（向下取整）。打出效果：召唤「波吕刻斯」并与其进入双人舞状态，随后累计4忆质。进阶效果：对所有敌人造成2点伤害，消耗4忆质使场上的一个波吕刻斯进阶。',
+      text: '死毒。突袭。我方牌手血量下降时，本牌的费用下降血量下降值的一半（向下取整）。打出效果：召唤「波吕刻斯」并与其进入双人舞状态，随后累计4忆质。进阶效果：对所有敌人造成2点伤害，消耗4忆质使场上的一个波吕刻斯进阶。',
       onLeaderHpDown: function (s, p, card, amount) {
         const cut = Math.floor(amount / 2);
         if (cut <= 0) return;

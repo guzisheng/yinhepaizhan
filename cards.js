@@ -142,7 +142,7 @@
       attack: 1,
       health: 1,
       keywords: ['rush'],
-      text: '突击。攻击时，回复牌手1点血量。',
+      text: '突袭。攻击时，回复牌手1点血量。',
       onAttack: function (s, p) {
         FX.healLeader(s, p, 1);
       }
@@ -380,7 +380,7 @@
       health: 4,
       traits: ['泰坦'],
       keywords: ['rush', 'ignoreGuard', 'research'],
-      text: '突击。无视守护。打出效果：使所有手牌的研究进度+1，随后对随机一个敌方角色造成1点伤害，重复x次，x为本牌的研究进度。进阶效果：恢复1次进阶次数，随后触发一次打出效果。',
+      text: '突袭。无视守护。打出效果：使所有手牌的研究进度+1，随后对随机一个敌方角色造成1点伤害，重复x次，x为本牌的研究进度。进阶效果：恢复1次进阶次数，随后触发一次打出效果。',
       onEnterFromHand: function (s, p, card) {
         anaxaEntrance(s, p, card);
       },
@@ -453,7 +453,7 @@
     {
       id: 'little_ica', token: true, name: '小伊卡', faction: 'scholar', type: 'follower', cost: 1,
       attack: 1, health: 1, traits: ['召唤物', '忆灵'], keywords: ['rush', 'guard'],
-      text: '突击。守护。本牌的血量下降时，回复牌手1点血量并使所有手牌的研究进度+1。',
+      text: '突袭。守护。本牌的血量下降时，回复牌手1点血量并使所有手牌的研究进度+1。',
       onHpChanged: function (s, p, card, delta) {
         if (delta >= 0) return;
         FX.healLeader(s, p, 1);

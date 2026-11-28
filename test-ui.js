@@ -200,6 +200,39 @@ function hintText() {
 
 // ---------------------------------------------------------------------------
 async function main() {
+  console.log('测试 0b：首页术语目录与规则介绍');
+  {
+    els.rulesBtn.dispatch('click');
+    assert(!els.rulesOverlay._classes.has('hidden'), '点「术语 / 规则」打开目录');
+    assert(els.ruleTabs.children.length === 4, '四个分类标签');
+    assert(/胜利条件/.test(els.ruleBody.innerHTML), '默认显示对局基础');
+    assert(/场上最多 5/.test(els.ruleBody.innerHTML), '基础规则写明场上 5 格');
+
+    const kwTab = els.ruleTabs.children.filter(function (b) { return b.textContent === '关键词'; })[0];
+    assert(!!kwTab, '有关键词标签');
+    kwTab.dispatch('click');
+    assert(/突袭/.test(els.ruleBody.innerHTML), '关键词页有突袭');
+    assert(/守护/.test(els.ruleBody.innerHTML), '关键词页有守护');
+    const kwTabNow = els.ruleTabs.children.filter(function (b) { return b.textContent === '关键词'; })[0];
+    assert(kwTabNow._classes.has('active'), '选中的标签高亮');
+
+    const timingTab = els.ruleTabs.children.filter(function (b) { return b.textContent === '进阶与时机'; })[0];
+    timingTab.dispatch('click');
+    assert(/进阶解锁/.test(els.ruleBody.innerHTML), '时机页写清进阶解锁');
+    assert(/美学底本/.test(els.ruleBody.innerHTML), '时机页收录美学底本');
+
+    const facTab = els.ruleTabs.children.filter(function (b) { return b.textContent === '阵营资源'; })[0];
+    facTab.dispatch('click');
+    assert(/星际和平公司/.test(els.ruleBody.innerHTML), '阵营页列出公司');
+    assert(/流光忆庭/.test(els.ruleBody.innerHTML), '阵营页列出忆庭');
+
+    els.rulesClose.dispatch('click');
+    assert(els.rulesOverlay._classes.has('hidden'), '点「关闭」收起目录');
+    els.rulesBtn.dispatch('click');
+    (docListeners.keydown || []).forEach(function (fn) { fn({ key: 'Escape' }); });
+    assert(els.rulesOverlay._classes.has('hidden'), 'Esc 也能收起目录');
+  }
+
   console.log('测试 0：牌组编辑器');
   {
     // 打开编辑器
@@ -869,9 +902,9 @@ async function main() {
     const pop = els.cardPopBody.innerHTML;
     assert(UI.cardPopUid() === numby.uid, '点角色弹出浮窗');
     assert(/美学底本/.test(pop), '浮窗里写明美学底本');
-    assert(/攻击敌方牌手/.test(pop), '浮窗里写明触发时机是攻击牌手');
+    assert(/该角色攻击时/.test(pop), '浮窗里写明触发时机是攻击时');
+    assert(/敌方角色或牌手都算/.test(pop), '浮窗里写明打角色也触发');
     assert(/鉴映珍珠·真珠/.test(pop), '浮窗里写明消耗资本进阶真珠');
-    assert(/无法攻击敌方牌手/.test(pop), '本回合入场打不了牌手时直接说明原因');
     UI.hideCardPop();
 
     // 真的打一次牌手：日志里要能读到「美学底本发动」

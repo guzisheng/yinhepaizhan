@@ -38,14 +38,14 @@ function play(s, p, id, target) {
   return c;
 }
 
-console.log('测试 1：王棋是 1/1 突击召唤物，退场抽牌并回费');
+console.log('测试 1：王棋是 1/1 突袭召唤物，退场抽牌并回费');
 {
   const s = setup();
   s.players[0].energy = 5;
   const qi = E.makeCard('wang_qi');
   s.players[0].field.push(qi);
   assert(E.getDef(qi).type === 'follower' && qi.attack === 1 && qi.health === 1, '王棋是 1/1 角色');
-  assert(qi.keywords.indexOf('rush') >= 0, '王棋带突击');
+  assert(qi.keywords.indexOf('rush') >= 0, '王棋带突袭');
   assert(E.getDef(qi).traits.indexOf('召唤物') >= 0, '王棋是召唤物');
   const handBefore = s.players[0].hand.length;
   E.leaveField(s, 0, qi, 'destroyed');
@@ -153,7 +153,7 @@ console.log('测试 5：海瑟音——打出时给敌方全体挂裂伤，协�
   assert(foeA.wound === 1 && foeB.wound === 1, '敌方所有角色各 +1 裂伤');
   assert(c.attack === 2 && c.health === 2, '协作 10：再 +1/+1');
   assert(c.keywords.indexOf('lifesteal') >= 0, '带噬血');
-  assert(c.keywords.indexOf('rush') >= 0, '带突击');
+  assert(c.keywords.indexOf('rush') >= 0, '带突袭');
 }
 
 console.log('测试 6：裂伤每回合掉血且层数不递减');

@@ -167,7 +167,7 @@ console.log('测试 8：烧麦狗回合结束自伤与退场抽牌');
   assert(s.players[0].hand.length > handBefore - 1, '退场效果抽了一张牌');
 }
 
-console.log('测试 9：那刻夏（突击 / 无视守护 / 按研究次数随机打人）');
+console.log('测试 9：那刻夏（突袭 / 无视守护 / 按研究次数随机打人）');
 {
   const s = setup();
   const a = give(s, 0, 'anaxa');
@@ -181,7 +181,7 @@ console.log('测试 9：那刻夏（突击 / 无视守护 / 按研究次数随�
   assert(w.research === 1, '那刻夏入场使手牌研究 +1');
   assert(a.attack === 2 && a.health === 4, '那刻夏数值是 2/4');
   assert(a.keywords.indexOf('rush') >= 0 && a.keywords.indexOf('ignoreGuard') >= 0,
-    '带突击与无视守护');
+    '带突袭与无视守护');
   assert(f1.health + f2.health === 15, '研究=3 → 随机一个敌方角色造成 1 点，共 3 次');
 }
 {

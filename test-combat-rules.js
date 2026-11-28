@@ -1,12 +1,12 @@
 /**
- * 攻击规则测试：突击（rush）/ 极速（storm）/ 进阶的突进
+ * 攻击规则测试：突袭（rush）/ 极速（storm）/ 进阶的突进
  *
  * 影之诗规则：
  *  - 普通角色入场当回合不能攻击。
- *  - 突击（rush）：入场当回合可以攻击**敌方角色**，但不能攻击牌手。
+ *  - 突袭（rush）：入场当回合可以攻击**敌方角色**，但不能攻击牌手。
  *  - 极速（storm）：入场当回合可以攻击任何目标，包括牌手。
  *  - 进阶给角色「突进」：本回合入场的角色进阶后可以攻击敌方角色，但仍不能攻击牌手。
- *  - 角色下个回合开始后，突击的限制自动解除，可以正常打牌手。
+ *  - 角色下个回合开始后，突袭的限制自动解除，可以正常打牌手。
  *  - 已经攻击过的角色不会因为进阶而恢复攻击次数。
  */
 const E = require('./engine.js');
@@ -61,15 +61,15 @@ function toEvolveTurn(s, p) {
 }
 
 // ---------------------------------------------------------------------------
-console.log('测试 1：突击角色入场当回合只能打角色');
+console.log('测试 1：突袭角色入场当回合只能打角色');
 {
   const s = setup();
   s.players[0].energy = 10;
-  const cake = E.makeCard('cat_cake');   // 原表 2/1/1：1 攻 1 血突击
+  const cake = E.makeCard('cat_cake');   // 原表 2/1/1：1 攻 1 血突袭
   s.players[0].hand.push(cake);
   E.playCard(s, 0, cake.uid);
 
-  assert(cake.canAttack === true, '突击角色入场当回合就能攻击');
+  assert(cake.canAttack === true, '突袭角色入场当回合就能攻击');
   assert(E.enteredThisTurn(s, cake) === true, '被识别为本回合入场');
   assert(E.canHitLeader(s, 0, cake.uid) === false, 'canHitLeader 判定不能打牌手');
 
@@ -83,7 +83,7 @@ console.log('测试 1：突击角色入场当回合只能打角色');
   assert(enemy.health === 4, '攻击敌方角色成功（猫猫糕 1 攻）');
 }
 
-console.log('测试 2：突击角色下个回合可以打牌手');
+console.log('测试 2：突袭角色下个回合可以打牌手');
 {
   const s = setup();
   s.players[0].energy = 10;
@@ -182,7 +182,7 @@ console.log('测试 7：进阶当回合的突进角色，下回合恢复打脸�
   assert(E.canHitLeader(s, 0, c.uid) === true, '下个回合可以打牌手');
 }
 
-console.log('测试 8：守护仍然优先（突击角色也要先撞墙）');
+console.log('测试 8：守护仍然优先（突袭角色也要先撞墙）');
 {
   const s = toEvolveTurn(setup(), 0);
   s.players[0].energy = 10;
