@@ -24,6 +24,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/configure-pages@v5
+        with:
+          # 仓库还没启用 Pages 时自动启用（源设为 GitHub Actions），省掉手动点设置
+          enablement: true
 
       # 只发布游戏本体，测试脚本和调试工具不进产物
       - name: 收集静态文件
