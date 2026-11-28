@@ -153,10 +153,81 @@ console.log('测试 6：鉴知给1资本与美学底本');
   assert(target.aesthetics === true, '角色获得美学底本');
 }
 
+console.log('测试 6b：美学底本只在「攻击敌方牌手」时触发');
+{
+  // 挂上美学底本的账账去打敌方角色：不触发，也不该扣资本
+  const s = setup();
+  s.players[0].field.length = 0;
+  E.FX.summon(s, 0, 'numby', 1);
+  E.FX.summon(s, 0, 'pearl', 1);
+  const numby = s.players[0].field[0];
+  const pearl = s.players[0].field[1];
+  const ins = give(s, 0, 'insight');
+  energy(s, 0, 10);
+  E.playCard(s, 0, ins.uid, undefined, { targets: [numby.uid] });
+  assert(numby.aesthetics === true, '账账获得美学底本');
+
+  const foe = E.makeCard('neutral_scout');
+  E.enterField(s, 1, foe, false);
+  numby.canAttack = true;
+  numby.enteredTurn = -99;
+  const capBefore = s.players[0].capital;
+  E.attack(s, 0, numby.uid, foe.uid);
+  assert(pearl.evolved === false, '攻击角色不进阶真珠');
+  assert(s.players[0].capital === capBefore + 1, '只拿到账账自己的1资本，美学底本没发动');
+  assert(!s.log.some(function (l) { return l.type === 'aesthetics'; }), '没有发出美学底本事件');
+}
+
+console.log('测试 6c：攻击牌手时美学底本自动进阶真珠并给资本');
+{
+  const s = setup();
+  s.players[0].field.length = 0;
+  s.players[1].field.length = 0;
+  E.FX.summon(s, 0, 'numby', 1);
+  E.FX.summon(s, 0, 'pearl', 1);
+  const numby = s.players[0].field[0];
+  const ins = give(s, 0, 'insight');
+  energy(s, 0, 10);
+  E.playCard(s, 0, ins.uid, undefined, { targets: [numby.uid] });
+  numby.canAttack = true;
+  numby.enteredTurn = -99;
+  const capBefore = s.players[0].capital;
+  E.attack(s, 0, numby.uid, null);
+  // 消耗1资本进阶 → 进阶又给1资本 → 已进阶真珠每个+1；账账自己攻击时+1
+  const evolved = s.players[0].field.filter(function (c) { return c.defId === 'pearl' && c.evolved; });
+  assert(evolved.length === 1, '一个有未进阶真珠被自动进阶');
+  const ev = s.log.filter(function (l) { return l.type === 'aesthetics'; }).pop();
+  assert(!!ev, '发出美学底本事件');
+  assert(ev.advanced === 1 && ev.capital === 1 && ev.pearlCount === 1,
+    '事件带进阶数 / 资本数 / 触发时的真珠数（供日志与飘字）');
+  assert(s.players[0].capital > capBefore, '资本净增');
+}
+
+console.log('测试 6d：场上没有真珠也要留下事件，不能静默');
+{
+  const s = setup();
+  s.players[0].field.length = 0;
+  s.players[1].field.length = 0;
+  E.FX.summon(s, 0, 'numby', 1);
+  const numby = s.players[0].field[0];
+  const ins = give(s, 0, 'insight');
+  energy(s, 0, 10);
+  E.playCard(s, 0, ins.uid, undefined, { targets: [numby.uid] });
+  numby.canAttack = true;
+  numby.enteredTurn = -99;
+  const capBefore = s.players[0].capital;
+  E.attack(s, 0, numby.uid, null);
+  const ev = s.log.filter(function (l) { return l.type === 'aesthetics'; }).pop();
+  assert(!!ev && ev.pearlCount === 0 && ev.advanced === 0 && ev.capital === 0,
+    '无真珠时事件仍会发出（pearlCount=0）');
+  assert(s.players[0].capital === capBefore + 1, '只有账账自己的1资本');
+}
+
 console.log('测试 7：翡翠入场抽石心十人并减费，在场吞噬友军');
 {
   const s = setup();
   const jade = E.makeCard('jade');
+  assert(E.CARD_DEFS.jade.cost === 8, '翡翠费用为 8');
   s.players[0].field.push(jade);
   s.players[0].deck = [E.makeCard('topaz')];
   s.players[0].capital = 10;
@@ -264,7 +335,7 @@ console.log('测试 10：远期合约消耗3资本提高费用上限');
   assert(s.players[0].maxEnergyBonus === 1, '费用上限 +1');
   // 上限要当场生效，否则玩家要等到已经顶到 10 的回合才看得出来
   assert(s.players[0].maxEnergy === 11, '上限当场从 10 抬到 11');
-  assert(s.players[0].energy === 8, '打出花 3 费、涨上限补 1 费 → 10-3+1=8');
+  assert(s.players[0].energy === 7, '只抬上限不回费：打出花 3 费 → 10-3=7');
   assert(s.players[0].capital === 0, '消耗3资本');
   assert(s.players[0].debt === 0, '资本足够时不产生负债');
 }

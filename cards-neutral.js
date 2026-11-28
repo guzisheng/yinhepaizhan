@@ -174,20 +174,27 @@
     {
       id: 'curio_prism_dice', name: '闪耀的偏方三八面骰', faction: 'neutral', type: 'spell', cost: 2,
       traits: ['奇物'],
-      text: '选择一张手牌，使其原始费用 -3（最低 0），然后抽一张牌。',
+      text: '选择一张手牌，使其原始费用 -2（最低 0）；若其为角色，额外使其获得 +1/+1。',
       needChoice: function (s, p) {
         return {
           kind: 'target', count: 1, min: 0,
-          prompt: '闪耀的偏方三八面骰：选择一张手牌降费 3（也可以不选，只抽一张）',
+          prompt: '闪耀的偏方三八面骰：选择一张手牌（费用 -2，角色额外 +1/+1）',
           from: 'hand'
         };
       },
       onPlay: function (s, p, card, targetUid) {
         const loc = targetUid ? E.findCard(s, targetUid) : null;
-        if (loc && loc.zone === 'hand') {
-          reduceHandCost(s, p, loc.card, 3, 'prism_dice');
+        if (!loc || loc.zone !== 'hand') return;
+        reduceHandCost(s, p, loc.card, 2, 'prism_dice');
+        if (E.getDef(loc.card).type === 'follower') {
+          loc.card.attack += 1;
+          loc.card.health += 1;
+          loc.card.maxHealth += 1;
+          E.emit(s, 'buff', {
+            player: p, uid: loc.card.uid,
+            attack: loc.card.attack, health: loc.card.health
+          });
         }
-        FX.draw(s, p, 1);
       }
     },
     {
@@ -314,7 +321,7 @@
       id: 'curio_true_mech', name: '真实机兵', faction: 'neutral', type: 'follower', cost: 5,
       traits: ['奇物'],
       attack: 5, health: 5,
-      text: '打出效果：若我方场上还有其他角色，本角色获得突袭。',
+      text: '打出效果：若我方场上还有其他角色，本角色获得突击。',
       onEnterFromHand: function (s, p, card) {
         const others = s.players[p].field.filter(function (c) {
           return c.uid !== card.uid && E.getDef(c).type === 'follower';

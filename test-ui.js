@@ -609,17 +609,17 @@ async function main() {
     const start = s.log.length;
     s.log.push({
       turn: s.turn, type: 'costReduce', player: 1, defId: 'blade_thousand',
-      name: '支离千冶·刃', before: 6, after: 3, amount: 3, reason: 'prism_dice'
+      name: '支离千冶·刃', before: 6, after: 4, amount: 2, reason: 'prism_dice'
     });
     s.log.push({
       turn: s.turn, type: 'play', player: 1, defId: 'blade_thousand',
-      cost: 3, targets: []
+      cost: 4, targets: []
     });
     UI.render();
-    assert(/支离千冶·刃」费用 6→3/.test(els.logBody.innerHTML),
+    assert(/支离千冶·刃」费用 6→4/.test(els.logBody.innerHTML),
       '日志写明刃被减费：' + els.logBody.innerHTML);
-    assert(/打出「支离千冶·刃」（6费→3费）/.test(els.logBody.innerHTML),
-      '日志写明实付 3 费，不再看起来像越费出牌');
+    assert(/打出「支离千冶·刃」（6费→4费）/.test(els.logBody.innerHTML),
+      '日志写明实付 4 费，不再看起来像越费出牌');
     s.log.length = start;
     UI.render();
   }
@@ -841,6 +841,54 @@ async function main() {
     assert(!s.players[1].hand.some(c => c.uid === foeCard.uid), '收起之后才真正打出');
 
     s.active = 0;
+    UI.render();
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('测试 1e3：美学底本在卡面/浮窗/日志里都看得见');
+  {
+    s.players[0].hand.length = 0;
+    s.players[0].field.length = 0;
+    s.players[1].field.length = 0;
+    s.players[0].energy = 10;
+    s.players[0].capital = 5;
+    s.active = 0;
+    E.FX.summon(s, 0, 'numby', 1);
+    const numby = s.players[0].field[0];
+    const ins = E.makeCard('insight');
+    s.players[0].hand.push(ins);
+    E.playCard(s, 0, ins.uid, undefined, { targets: [numby.uid] });
+    UI.render();
+
+    const fel = laneEls('allyLane').filter(x => x._innerHTML.indexOf('账账') >= 0)[0];
+    assert(!!fel, '场上渲染出账账');
+    assert(/badge aesthetics/.test(fel._innerHTML), '卡面标出「美学底本」徽标');
+    assert(/>美学底本</.test(fel._innerHTML), '徽标文字就是美学底本');
+
+    fel.dispatch('click');
+    const pop = els.cardPopBody.innerHTML;
+    assert(UI.cardPopUid() === numby.uid, '点角色弹出浮窗');
+    assert(/美学底本/.test(pop), '浮窗里写明美学底本');
+    assert(/攻击敌方牌手/.test(pop), '浮窗里写明触发时机是攻击牌手');
+    assert(/鉴映珍珠·真珠/.test(pop), '浮窗里写明消耗资本进阶真珠');
+    assert(/无法攻击敌方牌手/.test(pop), '本回合入场打不了牌手时直接说明原因');
+    UI.hideCardPop();
+
+    // 真的打一次牌手：日志里要能读到「美学底本发动」
+    E.FX.summon(s, 0, 'pearl', 1);
+    numby.canAttack = true;
+    numby.enteredTurn = -99;
+    numby.attacksUsedThisTurn = 0;
+    const capBefore = s.players[0].capital;
+    E.attack(s, 0, numby.uid, null);
+    UI.render();
+    assert(s.players[0].capital > capBefore, '攻击牌手后资本净增');
+    assert(/美学底本」发动/.test(els.logBody.innerHTML),
+      '日志写明美学底本发动：' + els.logBody.innerHTML.slice(-120));
+    assert(/真珠自动进阶/.test(els.logBody.innerHTML), '日志写明真珠自动进阶');
+
+    s.players[0].field.length = 0;
+    s.players[0].hand.length = 0;
     UI.render();
   }
 

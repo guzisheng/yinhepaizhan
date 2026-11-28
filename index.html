@@ -417,6 +417,7 @@
   .badge.research { background: rgba(160, 132, 255, .28); color: #ded2ff; }
   .badge.evolved { background: rgba(240, 200, 110, .3); color: #ffe9b8; }
   .badge.rushonly { background: rgba(116, 227, 165, .26); color: #c8ffe4; }
+  .badge.aesthetics { background: rgba(228, 172, 86, .34); color: #ffe3b0; }
 
   /* 道具剩余倒计时角标（右上，沙漏 + 回合数） */
   .card .countdown {
@@ -1093,6 +1094,10 @@
     animation: cpIn .13s ease-out;
   }
   .cardpop.hidden { display: none; }
+  /* 横屏高度本来就小：浮窗放宽一些，免得「美学底本」这类说明要滚动才看得到 */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .cardpop { max-height: calc(100dvh - 86px); }
+  }
   @keyframes cpIn {
     from { opacity: 0; transform: translateY(6px) scale(.985); }
     to { opacity: 1; transform: none; }
@@ -1180,6 +1185,11 @@
   .fp-note {
     font-size: 11px; line-height: 1.65; color: var(--dim);
     padding-left: 8px; border-left: 2px solid rgba(236, 201, 126, .35);
+  }
+  .fp-note.aes {
+    color: #ffe3b0; border-left-color: rgba(228, 172, 86, .75);
+    background: rgba(228, 172, 86, .09); border-radius: 3px;
+    padding: 4px 6px 4px 8px;
   }
   .fp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 

@@ -199,22 +199,22 @@ console.log('测试 11c：支离千冶·刃退场进预见区不触发被翻开�
     '场上卡直接加入预见区不会两边同时存在');
 }
 
-console.log('测试 11d：偏方三八面骰把 6 费刃减到 3 费后可以 3 费打出');
+console.log('测试 11d：偏方三八面骰把 6 费刃减到 4 费后可以 4 费打出');
 {
-  const s = makeGame([], 10); // 骰子会抽牌，先垫牌库
+  const s = makeGame([], 10);
   const dice = E.makeCard('curio_prism_dice');
   const blade = E.makeCard('blade_thousand');
   s.players[0].hand = [dice, blade];
-  s.players[0].energy = 5;
+  s.players[0].energy = 6;
   E.playCard(s, 0, dice.uid, blade.uid);
-  assert(E.effectiveCost(blade, 0) === 3, '6 费支离千冶·刃被减到 3 费');
-  assert(s.players[0].energy === 3, '骰子花掉 2 费后正好剩 3 费');
-  assert(E.canPlay(s, 0, blade.uid), '3 费时可以合法打出减费后的刃');
+  assert(E.effectiveCost(blade, 0) === 4, '6 费支离千冶·刃被减到 4 费');
+  assert(s.players[0].energy === 4, '骰子花掉 2 费后正好剩 4 费');
+  assert(E.canPlay(s, 0, blade.uid), '4 费时可以合法打出减费后的刃');
   E.playCard(s, 0, blade.uid);
   const play = s.log.find(function (e) { return e.type === 'play' && e.uid === blade.uid; });
-  assert(play && play.cost === 3, 'play 事件记录实付 3 费，供日志显示「6费→3费」');
+  assert(play && play.cost === 4, 'play 事件记录实付 4 费，供日志显示「6费→4费」');
   const reduce = s.log.find(function (e) { return e.type === 'costReduce' && e.uid === blade.uid; });
-  assert(reduce && reduce.before === 6 && reduce.after === 3, 'costReduce 事件保留降费前后数值');
+  assert(reduce && reduce.before === 6 && reduce.after === 4, 'costReduce 事件保留降费前后数值');
 }
 
 console.log('测试 12：新手任务让星核猎手退场进预见区');

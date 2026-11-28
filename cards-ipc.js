@@ -43,6 +43,44 @@
     }
   }
 
+  // 「美学底本」：鉴知赋予的常驻效果。
+  // 触发时机只有「攻击敌方牌手」——攻击角色不触发，这一点必须写进卡面：
+  // 玩家以前最容易踩的坑就是拿账账去撞对面角色，然后以为效果坏了。
+  // 另外无论有没有真珠都要发一个 events，日志里得看得见「发动了」，
+  // 否则「场上没有真珠 → 什么都没发生」和「根本没挂上效果」在界面上长得一模一样。
+  function giveAesthetics(card) {
+    card.aesthetics = true;
+    card.onAttackLeader = function (s, p, self) {
+      const field = s.players[p].field;
+      const pearls = field.filter(function (c) { return c.defId === 'pearl'; });
+      const fresh = pearls.filter(function (c) { return !c.evolved; });
+      let advanced = 0;
+      if (fresh.length > 0) {
+        FX.spendCapital(s, p, 1, 'aesthetics');
+        const pick = fresh[Math.floor(Math.random() * fresh.length)];
+        if (FX.autoEvolve(s, p, pick)) advanced += 1;
+      }
+      // 刚被自动进阶的那一个也要算进来
+      const evolved = s.players[p].field.filter(function (c) {
+        return c.defId === 'pearl' && c.evolved;
+      }).length;
+      let gained = 0;
+      if (evolved > 0) {
+        FX.gainCapital(s, p, evolved, 'aesthetics');
+        gained = evolved;
+      }
+      FX.emit(s, 'aesthetics', {
+        player: p,
+        uid: self ? self.uid : null,
+        defId: self ? self.defId : null,
+        pearlCount: pearls.length,
+        advanced: advanced,
+        capital: gained
+      });
+    };
+    return card;
+  }
+
   E.registerCards([
     // -------------------------------------------------------------------------
     // 1. 鉴映真珠·真珠 + 鉴知
@@ -67,7 +105,7 @@
     },
     {
       id: 'insight', token: true, name: '鉴知', faction: 'ipc', type: 'spell', cost: 1,
-      text: '使牌手获得1点资本。选择一个真珠以外的我方角色获得「美学底本」效果。',
+      text: '使牌手获得1点资本。选择一个真珠以外的我方角色，使其获得「美学底本」：该角色攻击敌方牌手时，若我方有未进阶的鉴映珍珠·真珠，消耗1点资本使其中1个自动进阶；随后每有1个已进阶的真珠，获得1点资本。',
       needChoice: function (s, p) {
         return {
           kind: 'target', count: 1,
@@ -83,24 +121,7 @@
         FX.gainCapital(s, p, 1, 'insight');
         const loc = find(s, targetUid);
         if (!loc || loc.player !== p || loc.zone !== 'field' || loc.card.defId === 'pearl') return;
-        const target = loc.card;
-        target.aesthetics = true;
-        target.onAttackLeader = function (state, player) {
-          // 美学底本：攻击牌手时，若有未进阶真珠，消耗1点资本使随机一个未进阶真珠自动进阶
-          const pearls = state.players[player].field.filter(function (c) {
-            return c.defId === 'pearl' && !c.evolved;
-          });
-          if (pearls.length > 0) {
-            FX.spendCapital(state, player, 1, 'aesthetics');
-            const pick = pearls[Math.floor(Math.random() * pearls.length)];
-            FX.autoEvolve(state, player, pick);
-          }
-          // 每有一个已进阶真珠，获得1点资本（含刚被自动进阶的那一个）
-          const evolved = state.players[player].field.filter(function (c) {
-            return c.defId === 'pearl' && c.evolved;
-          }).length;
-          if (evolved > 0) FX.gainCapital(state, player, evolved, 'aesthetics');
-        };
+        giveAesthetics(loc.card);
       }
     },
 
@@ -162,7 +183,7 @@
     // -------------------------------------------------------------------------
     {
       id: 'forward_contract', name: '远期合约', faction: 'ipc', type: 'spell', cost: 3,
-      text: '消耗3点资本，费用上限提高一点，并回复1点费用。',
+      text: '消耗3点资本，费用上限提高一点。',
       onPlay: function (s, p) {
         FX.spendCapital(s, p, 3, 'forward_contract');
         FX.raiseMaxEnergy(s, p, 1, 'forward_contract');
@@ -174,7 +195,7 @@
     // -------------------------------------------------------------------------
     {
       id: 'forced_cooperation', name: '强制合作', faction: 'ipc', type: 'spell', cost: 5,
-      text: '敌我双方的费用上限各提高一点（各回复1点费用）。将一半的负债（向下取整）转移至敌方牌手，并使其抽取x张牌并受到x点伤害（若其为星际和平公司玩家，则不受到此伤害），x为转移的负债。',
+      text: '敌我双方的费用上限各提高一点。将一半的负债（向下取整）转移至敌方牌手，并使其抽取x张牌并受到x点伤害（若其为星际和平公司玩家，则不受到此伤害），x为转移的负债。',
       onPlay: function (s, p) {
         FX.raiseMaxEnergy(s, p, 1, 'forced_cooperation');
         FX.raiseMaxEnergy(s, 1 - p, 1, 'forced_cooperation');
@@ -206,7 +227,7 @@
     // 8. 典贷翡翠·翡翠
     // -------------------------------------------------------------------------
     {
-      id: 'jade', name: '典贷翡翠·翡翠', faction: 'ipc', type: 'follower', cost: 7,
+      id: 'jade', name: '典贷翡翠·翡翠', faction: 'ipc', type: 'follower', cost: 8,
       attack: 1, health: 4, traits: ['石心十人'],
       text: '入场时，抽取一张石心十人角色卡，随后使手牌中的所有石心十人角色卡费用-1。在场时若我方有角色入场，消耗z资本使其被破坏，对所有敌方角色造成一点伤害并使翡翠获得+x/+y（x/y为该角色的攻击力/生命值），随后使牌手获得1费用（z为该角色原始费用的一半）。进阶效果：获得极速，噬血和一回合可攻击2次。触发在场时效果时额外使敌方牌手获得1负债并受到1点伤害（若其为星际和平公司玩家，则不受到此伤害）。',
       onEnter: function (s, p) {
@@ -449,7 +470,7 @@
     // 复制金币：永久道具，每回合白给 2 费，是标准的资本滚利引擎。
     {
       id: 'counterfeit_gold', name: '复制金币', faction: 'ipc', type: 'amulet', cost: 6,
-      text: '持续永久。入场时获得4资本，使费用上限+1并回复1点费用。回合开始时获得2点额外费用。',
+      text: '持续永久。入场时获得4资本，使费用上限+1。回合开始时获得2点额外费用。',
       onEnterFromHand: function (s, p) {
         FX.gainCapital(s, p, 4, 'counterfeit_gold');
         FX.raiseMaxEnergy(s, p, 1, 'counterfeit_gold');

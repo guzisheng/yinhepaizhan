@@ -76,6 +76,9 @@ node check-dom.js      # 卡图 / 样式 / DOM 完整性
 | `?demo=pick` / `?demo=reveal` | 三选一 / 星核猎手翻开 |
 | `?demo=fx` / `?demo=pilefx` | 循环播放战斗 / 牌堆动画，便于截图 |
 | `?demo=measure` | 铺满战场并把手牌 / 战场 / 信息栏的实测尺寸写进 `document.title`，用于排查小屏挤压 |
+| `?demo=cardpop&where=hand\|lane&card=ID` | 直接弹出某张牌的浮窗（看效果 / 进阶） |
+| `?demo=playreveal&hold=1` | 对手出牌亮牌浮层 |
+| `?demo=aesthetics&attack=1` | 账账挂上「美学底本」并弹浮窗；`attack=1` 顺手打一次牌手看日志 |
 
 ## 声明
 

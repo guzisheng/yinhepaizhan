@@ -104,6 +104,44 @@ console.log('测试 4：海瑟音——效果置入手牌时 +1/+1（抽牌不�
   assert(drawn.attack === 1, '抽牌不触发 +1/+1');
 }
 
+console.log('测试 4b：海瑟音——被检索/翻选/复制入手也要 +1/+1');
+{
+  // 条件检索（drawFromDeckWhere）
+  const s = setup();
+  s.players[0].deck = [E.makeCard('char_titan_heserion')];
+  const got = E.FX.drawFromDeckWhere(s, 0, function (def) {
+    return def.id === 'char_titan_heserion';
+  }, 1, 'test');
+  assert(!!got && got.attack === 2 && got.health === 2, '从牌组检索出来的海瑟音是 2/2');
+}
+{
+  // 通用检索原语（searchDeckToHand）
+  const s = setup();
+  s.players[0].deck = [E.makeCard('char_titan_heserion')];
+  E.FX.searchDeckToHand(s, 0, function (card, def) {
+    return def.id === 'char_titan_heserion';
+  }, 1);
+  const got = s.players[0].hand.find(function (c) { return c.defId === 'char_titan_heserion'; });
+  assert(!!got && got.attack === 2 && got.health === 2, 'searchDeckToHand 检索出来的也是 2/2');
+}
+{
+  // 翻 N 选 1（神启石镜这类）
+  const s = setup();
+  s.players[0].deck = [E.makeCard('char_titan_heserion')];
+  E.FX.pickFromTop(s, 0, 1, { auto: true });
+  const got = s.players[0].hand.find(function (c) { return c.defId === 'char_titan_heserion'; });
+  assert(!!got && got.attack === 2 && got.health === 2, '翻开选中的海瑟音也是 2/2');
+}
+{
+  // 复制入手 / 牌底抽牌
+  const s = setup();
+  const copied = E.FX.copyToHand(s, 0, 'char_titan_heserion');
+  assert(copied.attack === 2 && copied.health === 2, '复制进手牌的海瑟音也是 2/2');
+  s.players[0].deck = [E.makeCard('char_titan_heserion')];
+  const bottom = E.FX.drawBottom(s, 0);
+  assert(bottom.defId === 'char_titan_heserion' && bottom.attack === 2, '从牌底抽到的海瑟音也是 2/2');
+}
+
 console.log('测试 5：海瑟音——打出时给敌方全体挂裂伤，协作 10 再 +1/+1');
 {
   const s = setup();

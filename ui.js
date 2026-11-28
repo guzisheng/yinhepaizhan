@@ -73,7 +73,7 @@
     neutral: '140, 158, 184'
   };
   const KEYWORD_NAME = {
-    rush: '突袭', storm: '极速', guard: '守护', stealth: '潜伏',
+    rush: '突击', storm: '极速', guard: '守护', stealth: '潜伏',
     lifesteal: '噬血', ignoreGuard: '无视守护', untargetable: '不会被效果选中',
     effectProof: '效果免疫',
     damageReduce: '减伤', damageImmune: '伤害免疫',
@@ -82,7 +82,7 @@
 
   // 关键词解释：卡牌详情里按牌上实际拥有的关键词逐条展开，省得记规则
   const KEYWORD_TIP = {
-    rush: '突袭：入场当回合可以攻击敌方角色，但不能攻击牌手',
+    rush: '突击：入场当回合可以攻击敌方角色，但不能攻击牌手',
     storm: '极速：入场当回合就能攻击，包括牌手',
     guard: '守护：敌方必须先攻击守护角色',
     lifesteal: '噬血：造成伤害时，牌手回复等量生命',
@@ -94,6 +94,11 @@
     poison: '死毒：影之诗的「必杀」——交战后无论是否击杀，都效果破坏交战角色（效果免疫可挡）',
     research: '研究：使用法术时，手牌中所有研究卡各 +1 研究进度'
   };
+
+  // 「美学底本」这类挂在角色身上的常驻效果，卡面上没有第二份文案，
+  // 所以在浮窗/大图里原地展开一遍：写清触发时机，玩家才不会拿突袭角色去撞人然后以为坏了。
+  const AESTHETICS_TIP = '美学底本：该角色攻击敌方牌手时，若我方有未进阶的鉴映珍珠·真珠，' +
+    '消耗1点资本使其中1个自动进阶；随后每有1个已进阶的真珠，获得1点资本。攻击角色时不触发。';
 
   // 卡面上的小图标：攻击力用剑，生命值用盾（比纯数字好认）
   const ICON = {
@@ -879,6 +884,8 @@
     if (card.burn > 0) badges += '<span class="badge burn">灼烧' + card.burn + '</span>';
     if (card.wound > 0) badges += '<span class="badge wound">裂伤' + card.wound + '</span>';
     if (card.evolved) badges += '<span class="badge evolved">进阶</span>';
+    // 外观类常驻效果（鉴知的美学底本）：不标出来玩家根本不知道这角色身上挂着东西
+    if (card.aesthetics) badges += '<span class="badge aesthetics">美学底本</span>';
     // 本回合入场、能攻击、但没有极速：只能攻击敌方角色，标出来免得玩家以为自己点不动
     if (state && def.type === 'follower' && card.canAttack && card.attack > 0 &&
         E.enteredThisTurn && E.enteredThisTurn(state, card) &&
@@ -1027,6 +1034,7 @@
     }
     if (zoneName) rows.push('<span class="inforow">' + (mine ? '我方' : '敌方') + zoneName + '</span>');
     if (card.evolved) rows.push('<span class="inforow">已进阶</span>');
+    if (card.aesthetics) rows.push('<span class="inforow">美学底本</span>');
     $('infoRows').innerHTML = rows.join('');
 
     // 效果全文：把「进阶效果：」那段单独染色，一眼能分清常驻效果和进阶效果
@@ -1045,6 +1053,7 @@
     kwTips.forEach(function (t, i) {
       notes.push((i === 0 ? '<b>关键词</b> · ' : '· ') + escapeHtml(t));
     });
+    if (card.aesthetics) notes.push('<b>美学底本</b> · ' + escapeHtml(AESTHETICS_TIP));
     if (def.type === 'follower' && !card.evolved) {
       notes.push('进阶后：攻击 ' + card.attack + ' → <b>' + (card.attack + 1) +
         '</b>，生命 ' + card.health + ' → <b>' + (card.health + 1) + '</b>');
@@ -1384,6 +1393,17 @@
     }
     if (kws.length) html += '<div class="fp-meta">' + escapeHtml(kws.join(' · ')) + '</div>';
     html += '<div class="fp-text">' + highlightAdv(def.text) + '</div>';
+
+    // 外观类常驻效果紧跟卡面效果：手机横屏浮窗要滚动，放后面等于玩家看不到
+    if (card.aesthetics) {
+      html += '<div class="fp-note aes">' + escapeHtml(AESTHETICS_TIP) + '</div>';
+      // 突击 / 本回合入场的角色打不了牌手 —— 这正是「挂了美学底本却没触发」的常见原因
+      if (loc.zone === 'field' && mine && E.canHitLeader &&
+          !E.canHitLeader(state, PLAYER, card.uid)) {
+        html += '<div class="fp-note aes">现在无法攻击敌方牌手（突击或本回合入场），' +
+          '所以暂时触发不了。</div>';
+      }
+    }
 
     const canEvolveNow = def.type === 'follower' && loc.zone === 'field' && mine && !card.evolved &&
       E.canEvolve(state, PLAYER, card.uid);
@@ -2151,6 +2171,9 @@
       bar.appendChild(btn('取消', function () { clearPending(); selected = null; render(); }));
       return;
     }
+    // 选中的攻击者可能已经不在了（被打死、被效果带走、被变形）：
+    // 不清掉的话 defOf(null) 会直接把整个界面炸掉
+    if (attackerUid && !findOnField(PLAYER, attackerUid)) attackerUid = null;
     if (attackerUid) {
       const a = findOnField(PLAYER, attackerUid);
       const canFace = canHit(a, null, true);
@@ -2227,7 +2250,12 @@
     leave: function (l) { return '「' + nameOfDefId(l.defId) + '」离场'; },
     damage: function (l) { return '造成 ' + l.amount + ' 点伤害'; },
     damageLeader: function (l) { return '牌手受到 ' + l.amount + ' 点伤害（剩 ' + l.hp + '）'; },
-    healLeader: function (l) { return '牌手恢复 ' + l.amount + ' 点（剩 ' + l.hp + '）'; },
+    // 满血时获得资本会发一条 amount=0 的回复事件：不写进日志，
+    // 否则一次效果能在日志里刷出好几行「牌手恢复 0 点」
+    healLeader: function (l) {
+      if (!l.amount) return '';
+      return '牌手恢复 ' + l.amount + ' 点（剩 ' + l.hp + '）';
+    },
     evolve: function (l) { return '「' + nameOfDefId(l.defId) + '」进阶'; },
     draw: function (l) { return '抽到「' + nameOfDefId(l.defId) + '」'; },
     wound: function (l) {
@@ -2271,6 +2299,16 @@
       return '预见区与牌组对调（牌组 ' + l.deck + ' / 预见区 ' + l.foresight + '）';
     },
     autoEvolve: function (l) { return '「' + nameOfDefId(l.defId) + '」自动进阶'; },
+    // 美学底本（鉴知）：触发时机只有「攻击敌方牌手」，所以日志里要说清这一句，
+    // 否则玩家看到「发动了」但数值没变，还是会觉得没生效。
+    aesthetics: function (l) {
+      if (!l.pearlCount) return '「美学底本」：我方场上没有真珠，未产生效果';
+      const parts = [];
+      if (l.advanced) parts.push('真珠自动进阶 ' + l.advanced + ' 个');
+      if (l.capital) parts.push('资本 +' + l.capital);
+      if (!parts.length) parts.push('没有未进阶的真珠可进阶');
+      return '「美学底本」发动：' + parts.join('，');
+    },
     message: function (l) { return l.text; }
   };
 
@@ -2617,6 +2655,12 @@
         });
       } else if (ev.type === 'lethalGuard') {
         queue('lethalGuard', function () { fxBurstAt(prevRects['u' + ev.uid]); });
+      } else if (ev.type === 'aesthetics') {
+        // 美学底本发动：在被赋予的角色身上飘一句，告诉玩家「这一下是我打的」
+        const r = prevRects['u' + ev.uid] || fresh(ev.uid) || bar(ev.player);
+        queue('aesthetics', function () {
+          fxFloat(ev.pearlCount ? '美学底本' : '美学底本（无真珠）', r, 'guard');
+        });
       }
     }
   }
@@ -3337,7 +3381,7 @@
     if (typeof location !== 'undefined') {
       const q = location.search || '';
       // 注意替代顺序：decksave 必须排在 deck 前面，否则会被 deck 抢先匹配
-      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
+      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|aesthetics|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
       // ?demo=decksave：自动组满 40 张 → 点「完成」→ 重开编辑器，把结果写进 document.title。
       // 用于在真实浏览器里验证牌组保存链路（UI 层唯一会写 localStorage 的地方）。
       if (dm && dm[1] === 'decksave') {
@@ -3508,6 +3552,34 @@
             foe.hand.push(c);
             render();
             revealEnemyPlay(c, function () {}, /[?&]hold=1/.test(q));
+          } catch (e) { /* 演示用 */ }
+          return;
+        }
+        // ?demo=aesthetics：账账挂上「美学底本」并弹出浮窗（验证徽标 / 说明文案）
+        //   &attack=1 直接让账账打一次牌手，顺带看飘字与战斗日志
+        if (kind === 'aesthetics') {
+          try {
+            const me = state.players[PLAYER];
+            const foe = state.players[ENEMY];
+            me.field.length = 0;
+            foe.field.length = 0;
+            me.energy = 10;
+            me.maxEnergy = 10;
+            me.capital = 5;
+            state.active = PLAYER;
+            E.FX.summon(state, PLAYER, 'numby', 1);
+            E.FX.summon(state, PLAYER, 'pearl', 1);
+            const numby = me.field.filter(function (c) { return c.defId === 'numby'; })[0];
+            const ins = E.makeCard('insight');
+            me.hand.push(ins);
+            E.playCard(state, PLAYER, ins.uid, undefined, { targets: [numby.uid] });
+            if (/[?&]attack=1/.test(q)) {
+              numby.canAttack = true;
+              numby.enteredTurn = -99;
+              E.attack(state, PLAYER, numby.uid, null);
+            }
+            render();
+            showCardPop(numby, document.querySelector('#allyLane .card'));
           } catch (e) { /* 演示用 */ }
           return;
         }
