@@ -156,7 +156,7 @@ console.log('测试 5：海瑟音——打出时给敌方全体挂裂伤，协�
   assert(c.keywords.indexOf('rush') >= 0, '带突袭');
 }
 
-console.log('测试 6：裂伤每回合掉血且层数不递减');
+console.log('测试 6：裂伤每回合造成 1 点伤害并减少 1 层');
 {
   const s = setup();
   const foe = E.makeCard('neutral_scout');
@@ -165,10 +165,12 @@ console.log('测试 6：裂伤每回合掉血且层数不递减');
   s.players[1].field.push(foe);
   s.players[1].energy = 0;
   E.FX.tickAilments(s, 1);
-  assert(foe.health === 8, '裂伤 2 层 → 掉 2 血');
-  assert(foe.wound === 2, '裂伤层数不递减');
+  assert(foe.health === 9, '裂伤 2 层 → 掉 1 血');
+  assert(foe.wound === 1, '裂伤层数 -1');
   E.FX.tickAilments(s, 1);
-  assert(foe.health === 6, '第二回合继续掉 2 血');
+  assert(foe.health === 8 && foe.wound === 0, '第二回合再掉 1 血，层数归零');
+  E.FX.tickAilments(s, 1);
+  assert(foe.health === 8, '层数归零后不再掉血');
 }
 
 console.log('测试 7：王火铸棋——使敌方角色消失（不触发退场效果），并给王棋');

@@ -316,7 +316,7 @@ console.log('测试 19：「敌人」含敌方牌手 —— 敌方空场也要�
   assert(foe.health === 2 && s.players[1].leaderHp === 16, '「所有敌方角色」不打牌手');
 }
 
-console.log('测试 20：牌手裂伤 —— 每回合按层数额外掉血，层数不递减');
+console.log('测试 20：牌手裂伤 —— 回合开始造成 1 点伤害并减少 1 层');
 {
   const s = setup();
   s.players[1].leaderHp = 20;
@@ -325,11 +325,30 @@ console.log('测试 20：牌手裂伤 —— 每回合按层数额外掉血，�
   assert(s.players[1].leaderWound === 2, '牌手裂伤叠到 2 层');
   assert(s.players[1].leaderHp === 20, '挂裂伤当回合不掉血');
   E.FX.tickAilments(s, 1);
-  assert(s.players[1].leaderHp === 18, '回合末掉 2 血');
+  assert(s.players[1].leaderHp === 19 && s.players[1].leaderWound === 1, '回合开始掉 1 血，层数 -1');
   E.FX.tickAilments(s, 1);
-  assert(s.players[1].leaderHp === 16 && s.players[1].leaderWound === 2, '第二回合继续掉 2，层数不减');
+  assert(s.players[1].leaderHp === 18 && s.players[1].leaderWound === 0, '第二回合再掉 1，层数归零');
+  E.FX.tickAilments(s, 1);
+  assert(s.players[1].leaderHp === 18, '层数归零后不再掉血');
   E.FX.grantWound(s, 0, null, 1);
-  assert(s.players[1].leaderWound === 3, '可继续叠加');
+  assert(s.players[1].leaderWound === 1, '可继续叠加');
+}
+
+console.log('测试 20b：灼烧 —— 固定 1 点伤害并减少 1 层');
+{
+  const s = setup();
+  const foe = E.makeCard('neutral_scout');
+  foe.health = 10; foe.maxHealth = 10; foe.burn = 2;
+  s.players[1].field.push(foe);
+  s.players[1].leaderHp = 20;
+  s.players[1].leaderBurn = 2;
+  E.FX.tickAilments(s, 1);
+  assert(foe.health === 9 && foe.burn === 1, '角色灼烧 2 层 → 掉 1 血、层数 -1');
+  assert(s.players[1].leaderHp === 19 && s.players[1].leaderBurn === 1,
+    '牌手灼烧 2 层 → 掉 1 血、层数 -1');
+  E.FX.tickAilments(s, 1);
+  assert(foe.health === 8 && foe.burn === 0, '角色灼烧归零');
+  assert(s.players[1].leaderHp === 18 && s.players[1].leaderBurn === 0, '牌手灼烧归零');
 }
 
 console.log('全部通过');

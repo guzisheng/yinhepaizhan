@@ -822,7 +822,7 @@
     return card;
   }
 
-  // 触电/灼烧：每层每回合各造成 1 点伤害，随后层数 -1
+  // 触电：每层 1 点伤害、层数 -1；灼烧 / 裂伤：固定 1 点伤害、层数 -1
   function tickAilments(state, player) {
     const side = state.players[player];
     for (const card of side.field.slice()) {
@@ -832,13 +832,12 @@
         damage(state, player, player, card, dmg);
       }
       if (card.health > 0 && card.burn > 0) {
-        const dmg = card.burn;
         card.burn -= 1;
-        damage(state, player, player, card, dmg);
+        damage(state, player, player, card, 1);
       }
-      // 裂伤：层数不递减，每回合按当前层数掉血
       if (card.health > 0 && card.wound > 0) {
-        damage(state, player, player, card, card.wound);
+        card.wound -= 1;
+        damage(state, player, player, card, 1);
       }
     }
     if (side.leaderShock > 0) {
@@ -847,13 +846,12 @@
       damage(state, player, player, null, dmg);
     }
     if (side.leaderBurn > 0) {
-      const dmg = side.leaderBurn;
       side.leaderBurn -= 1;
-      damage(state, player, player, null, dmg);
+      damage(state, player, player, null, 1);
     }
-    // 牌手裂伤：同样不递减
     if (side.leaderWound > 0) {
-      damage(state, player, player, null, side.leaderWound);
+      side.leaderWound -= 1;
+      damage(state, player, player, null, 1);
     }
   }
 
@@ -991,14 +989,17 @@
     return true;
   }
 
-  // 奥迹：回合开始时造成等同于层数的伤害，然后层数减半（向下取整）
+  // 奥迹：回合开始每层造成 1 点伤害，然后层数减半（向下取整，且至少减少 1 层）
+  function halveArcana(stacks) {
+    return Math.max(0, Math.min(Math.floor(stacks / 2), stacks - 1));
+  }
   function tickArcana(state, player) {
     const side = state.players[player];
     for (const card of side.field.slice()) {
       if (card.arcana > 0) {
         const dmg = card.arcana + (card.dotBonus || 0);
         const stacks = card.arcana;
-        card.arcana = Math.floor(card.arcana / 2);
+        card.arcana = halveArcana(stacks);
         damage(state, player, player, card, dmg);
         emit(state, 'arcana', { player: player, uid: card.uid, damage: dmg, left: card.arcana, was: stacks });
       }
@@ -1006,7 +1007,7 @@
     if (side.leaderArcana > 0) {
       const dmg = side.leaderArcana + (side.leaderDotBonus || 0);
       const stacks = side.leaderArcana;
-      side.leaderArcana = Math.floor(side.leaderArcana / 2);
+      side.leaderArcana = halveArcana(stacks);
       damage(state, player, player, null, dmg);
       emit(state, 'arcana', { player: player, leader: true, damage: dmg, left: side.leaderArcana, was: stacks });
     }

@@ -101,6 +101,14 @@
     '若我方有未进阶的鉴映珍珠·真珠，消耗1点资本使其中1个自动进阶；' +
     '随后每有1个已进阶的真珠，获得1点资本。';
 
+  // 状态效果：卡面角标、牌手 chip、卡牌浮窗、规则目录共用一份文案
+  const STATUS_TIP = {
+    burn: { name: '灼烧', text: '回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
+    wound: { name: '裂伤', text: '回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
+    arcana: { name: '奥迹', text: '回合开始时每层对附着者造成 1 点伤害，随后层数减半（向下取整，至少减少 1 层）。' },
+    weakness: { name: '弱点修改', text: '受到的伤害 +1，持续若干回合。' }
+  };
+
   // 首页「术语 / 规则」目录。关键词与阵营能力直接复用卡面提示和 FACTIONS，
   // 改卡面文案时这里自动跟着变，不会两边说两套话。
   const RULE_SECTIONS = [
@@ -119,6 +127,13 @@
       id: 'keyword', title: '关键词',
       items: Object.keys(KEYWORD_TIP).map(function (k) {
         return [KEYWORD_NAME[k] || k, KEYWORD_TIP[k]];
+      })
+    },
+    {
+      id: 'status', title: '状态效果',
+      items: Object.keys(STATUS_TIP).map(function (k) {
+        const st = STATUS_TIP[k];
+        return [st.name, st.name + '：' + st.text];
       })
     },
     {
@@ -993,8 +1008,18 @@
     let badges = '';
     if (card.research > 0) badges += '<span class="badge research">研究' + card.research + '</span>';
     if (card.shock > 0) badges += '<span class="badge shock">触电' + card.shock + '</span>';
-    if (card.burn > 0) badges += '<span class="badge burn">灼烧' + card.burn + '</span>';
-    if (card.wound > 0) badges += '<span class="badge wound">裂伤' + card.wound + '</span>';
+    if (card.burn > 0) {
+      badges += '<span class="badge burn" title="' + escapeHtml(STATUS_TIP.burn.text) +
+        '">灼烧' + card.burn + '</span>';
+    }
+    if (card.wound > 0) {
+      badges += '<span class="badge wound" title="' + escapeHtml(STATUS_TIP.wound.text) +
+        '">裂伤' + card.wound + '</span>';
+    }
+    if (card.arcana > 0) {
+      badges += '<span class="badge arcana" title="' + escapeHtml(STATUS_TIP.arcana.text) +
+        '">奥迹' + card.arcana + '</span>';
+    }
     if (card.evolved) badges += '<span class="badge evolved">进阶</span>';
     // 外观类常驻效果（鉴知的美学底本）：不标出来玩家根本不知道这角色身上挂着东西
     if (card.aesthetics) badges += '<span class="badge aesthetics">美学底本</span>';
@@ -1165,6 +1190,17 @@
     kwTips.forEach(function (t, i) {
       notes.push((i === 0 ? '<b>关键词</b> · ' : '· ') + escapeHtml(t));
     });
+    // 状态效果：效果文本里提到、或这张牌当前挂着层数，都展开说明
+    const textForTips = def.text || '';
+    Object.keys(STATUS_TIP).forEach(function (k) {
+      const st = STATUS_TIP[k];
+      const onCard = (k === 'burn' && card.burn > 0) ||
+        (k === 'wound' && card.wound > 0) ||
+        (k === 'arcana' && card.arcana > 0);
+      if (textForTips.indexOf(st.name) >= 0 || onCard) {
+        notes.push('<b>' + st.name + '</b> · ' + escapeHtml(st.text));
+      }
+    });
     if (card.aesthetics) notes.push('<b>美学底本</b> · ' + escapeHtml(AESTHETICS_TIP));
     if (def.type === 'follower' && !card.evolved) {
       notes.push('进阶后：攻击 ' + card.attack + ' → <b>' + (card.attack + 1) +
@@ -1238,8 +1274,21 @@
       })
       .join('');
     // 牌手身上的持续伤害也做成 chip，和资源同一行
+    if (side.leaderBurn > 0) {
+      res += '<span class="res burn" title="' + escapeHtml(STATUS_TIP.burn.text) +
+        '">灼烧 <b>' + side.leaderBurn + '</b></span>';
+    }
     if (side.leaderWound > 0) {
-      res += '<span class="res wound">裂伤 <b>' + side.leaderWound + '</b></span>';
+      res += '<span class="res wound" title="' + escapeHtml(STATUS_TIP.wound.text) +
+        '">裂伤 <b>' + side.leaderWound + '</b></span>';
+    }
+    if (side.leaderArcana > 0) {
+      res += '<span class="res arcana" title="' + escapeHtml(STATUS_TIP.arcana.text) +
+        '">奥迹 <b>' + side.leaderArcana + '</b></span>';
+    }
+    if (side.weaknessTurns > 0) {
+      res += '<span class="res weakness" title="' + escapeHtml(STATUS_TIP.weakness.text) +
+        '">弱点修改 <b>' + side.weaknessTurns + '</b></span>';
     }
     $(p + 'Res').innerHTML = res;
 
@@ -1510,6 +1559,18 @@
     if (card.aesthetics) {
       html += '<div class="fp-note aes">' + escapeHtml(AESTHETICS_TIP) + '</div>';
     }
+
+    // 状态效果：文本里提到、或这张牌当前挂着层数，都在这里展开
+    const popText = def.text || '';
+    Object.keys(STATUS_TIP).forEach(function (k) {
+      const st = STATUS_TIP[k];
+      const onCard = (k === 'burn' && card.burn > 0) ||
+        (k === 'wound' && card.wound > 0) ||
+        (k === 'arcana' && card.arcana > 0);
+      if (popText.indexOf(st.name) >= 0 || onCard) {
+        html += '<div class="fp-note"><b>' + st.name + '</b> · ' + escapeHtml(st.text) + '</div>';
+      }
+    });
 
     const canEvolveNow = def.type === 'follower' && loc.zone === 'field' && mine && !card.evolved &&
       E.canEvolve(state, PLAYER, card.uid);

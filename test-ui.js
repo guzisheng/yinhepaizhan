@@ -204,7 +204,7 @@ async function main() {
   {
     els.rulesBtn.dispatch('click');
     assert(!els.rulesOverlay._classes.has('hidden'), '点「术语 / 规则」打开目录');
-    assert(els.ruleTabs.children.length === 4, '四个分类标签');
+    assert(els.ruleTabs.children.length === 5, '五个分类标签');
     assert(/胜利条件/.test(els.ruleBody.innerHTML), '默认显示对局基础');
     assert(/场上最多 5/.test(els.ruleBody.innerHTML), '基础规则写明场上 5 格');
 
@@ -215,6 +215,15 @@ async function main() {
     assert(/守护/.test(els.ruleBody.innerHTML), '关键词页有守护');
     const kwTabNow = els.ruleTabs.children.filter(function (b) { return b.textContent === '关键词'; })[0];
     assert(kwTabNow._classes.has('active'), '选中的标签高亮');
+
+    const statusTab = els.ruleTabs.children.filter(function (b) { return b.textContent === '状态效果'; })[0];
+    assert(!!statusTab, '有状态效果标签');
+    statusTab.dispatch('click');
+    assert(/灼烧/.test(els.ruleBody.innerHTML), '状态页写明灼烧');
+    assert(/减少 1 层/.test(els.ruleBody.innerHTML), '状态页写明减层规则');
+    assert(/奥迹/.test(els.ruleBody.innerHTML), '状态页写明奥迹');
+    assert(/弱点修改/.test(els.ruleBody.innerHTML), '状态页写明弱点修改');
+    assert(/受到的伤害 \+1/.test(els.ruleBody.innerHTML), '状态页写明弱点 +1');
 
     const timingTab = els.ruleTabs.children.filter(function (b) { return b.textContent === '进阶与时机'; })[0];
     timingTab.dispatch('click');
@@ -1539,6 +1548,46 @@ async function main() {
     assert(!st.pendingForesightChoice, '确认后清除待选择');
     assert(resolved && resolved.length === 1 && resolved[0] === b.uid, '选择结果传回引擎');
     assert(els.decisionOverlay._classes.has('hidden'), '选完弹窗关闭');
+  }
+
+  console.log('测试 18c：灼烧 / 裂伤 / 奥迹 / 弱点修改都有标注');
+  {
+    const st = UI.state();
+    st.players[0].field.length = 0;
+    st.players[1].field.length = 0;
+    const ally = E.makeCard('neutral_scout');
+    ally.burn = 2; ally.wound = 1; ally.arcana = 3;
+    st.players[0].field.push(ally);
+    st.players[0].leaderBurn = 1;
+    st.players[0].leaderWound = 2;
+    st.players[0].leaderArcana = 4;
+    st.players[0].weaknessTurns = 2;
+    st.active = 0;
+    st.phase = 'playing';
+    UI.hideCardPop();
+    UI.render();
+
+    const fel = laneEls('allyLane').filter(function (x) {
+      return x._innerHTML.indexOf('灼烧') >= 0;
+    })[0];
+    assert(!!fel, '场上渲染出带状态的角色');
+    assert(/badge burn/.test(fel._innerHTML), '卡面标出灼烧');
+    assert(/badge wound/.test(fel._innerHTML), '卡面标出裂伤');
+    assert(/badge arcana/.test(fel._innerHTML), '卡面标出奥迹');
+
+    const res = els.allyRes.innerHTML;
+    assert(/res burn/.test(res), '牌手区标出灼烧');
+    assert(/res wound/.test(res), '牌手区标出裂伤');
+    assert(/res arcana/.test(res), '牌手区标出奥迹');
+    assert(/res weakness/.test(res), '牌手区标出弱点修改');
+    assert(/受到的伤害 \+1/.test(res), '弱点修改写明受到伤害 +1');
+
+    fel.dispatch('click');
+    const pop = els.cardPopBody.innerHTML;
+    assert(/灼烧/.test(pop) && /减少 1 层/.test(pop), '浮窗展开灼烧说明');
+    assert(/裂伤/.test(pop), '浮窗展开裂伤说明');
+    assert(/奥迹/.test(pop) && /至少减少 1 层/.test(pop), '浮窗展开奥迹说明');
+    UI.hideCardPop();
   }
 
   console.log('测试 19：竖屏挡板（横版对战要有横屏）');

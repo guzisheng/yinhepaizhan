@@ -208,6 +208,19 @@ console.log('测试 7：奥迹回合开始结算并减半');
   assert(enemy.health === 17, '角色受到3点奥迹伤害');
 }
 
+console.log('测试 7b：奥迹 1 层结算后归零（至少减少 1 层）');
+{
+  const s = setup();
+  const enemy = E.makeCard('neutral_scout'); enemy.health = 20; enemy.maxHealth = 20;
+  s.players[1].field.push(enemy);
+  enemy.arcana = 1;
+  s.players[1].leaderArcana = 1;
+  E.endTurn(s);
+  assert(enemy.arcana === 0, '角色 1 层 → 0');
+  assert(s.players[1].leaderArcana === 0, '牌手 1 层 → 0');
+  assert(enemy.health === 19 && s.players[1].leaderHp === 19, '各造成 1 点伤害');
+}
+
 console.log('测试 8：黑天鹅通过效果攻击时累积忆质并附加奥迹');
 {
   const s = setup();
