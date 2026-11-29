@@ -1505,6 +1505,42 @@ async function main() {
     assert(els.decisionOverlay._classes.has('hidden'), '选完弹窗关闭');
   }
 
+  console.log('测试 18b：预见区选择弹窗（终末的拨动 / 终末时刻）');
+  {
+    const st = UI.state();
+    st.phase = 'playing';
+    st.active = 0;
+    st.winner = null;
+    st.players[0].interactive = true;
+    st.players[0].hand.length = 0;
+    st.players[0].foresight.length = 0;
+    const a = E.makeCard('curio_owl'), b = E.makeCard('script_page');
+    st.players[0].foresight.push(a, b);
+    let resolved = null;
+    E.requestForesightChoice(st, 0, {
+      count: 1, min: 1,
+      prompt: '终末时刻：选择预见区中要加入手牌的卡',
+      onResolve: function (picked) { resolved = picked.map(function (c) { return c.uid; }); }
+    });
+    UI.render();
+    assert(!els.decisionOverlay._classes.has('hidden'), '预见区选择弹窗打开');
+    const head = els.decisionBody.children.filter(function (c) { return c._classes.has('dchead'); })[0];
+    assert(!!head && /预见区/.test(head.innerHTML), '弹窗标明是预见区');
+    const picks = [];
+    els.decisionBody.walk(function (el) {
+      if (el._classes && el._classes.has('dcpick')) picks.push(el);
+    });
+    assert(picks.length === 2, '列出两张预见区候选');
+    const row = els.decisionBody.children.filter(function (c) { return c._classes.has('deckpick'); })[0];
+    assert(!!row, '与手牌选择共用 deckpick 网格，不会被压扁');
+    picks[1].dispatch('click');
+    assert(st.pendingForesightChoice.picked[0] === b.uid, '点选的是玩家指定的那张');
+    UI.answerForesightChoice(st.pendingForesightChoice.picked.slice());
+    assert(!st.pendingForesightChoice, '确认后清除待选择');
+    assert(resolved && resolved.length === 1 && resolved[0] === b.uid, '选择结果传回引擎');
+    assert(els.decisionOverlay._classes.has('hidden'), '选完弹窗关闭');
+  }
+
   console.log('测试 19：竖屏挡板（横版对战要有横屏）');
   {
     win.innerWidth = 390; win.innerHeight = 844;

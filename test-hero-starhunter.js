@@ -151,6 +151,16 @@ console.log('测试 9：终末时刻——被翻开时回到手牌');
   assert(s.players[0].foresight.indexOf(c) < 0, '预见区里不再有它');
 }
 
+console.log('测试 9b：终末时刻——从牌库翻开时回手，不能被塞回预见区');
+{
+  const s = setup();
+  const c = E.makeCard('final_moment');
+  s.players[0].deck.unshift(c);
+  E.FX.revealTop(s, 0, 1, { mode: 'use' });
+  assert(s.players[0].hand.indexOf(c) >= 0, '从牌库翻开后进入手牌');
+  assert(s.players[0].foresight.indexOf(c) < 0, '不会同时留在预见区');
+}
+
 console.log('测试 10：终末时刻——打出手牌与预见区互换');
 {
   const s = setup();
@@ -160,6 +170,29 @@ console.log('测试 10：终末时刻——打出手牌与预见区互换');
   play(s, 0, 'final_moment');
   assert(s.players[0].foresight.indexOf(h) >= 0, '抽到的手牌进了预见区');
   assert(s.players[0].hand.indexOf(f) >= 0, '预见区的牌进了手牌');
+}
+
+console.log('测试 10b：终末时刻——玩家可以指定预见区和手牌各换哪张');
+{
+  const s = setup();
+  s.players[0].interactive = true;
+  const f1 = E.makeCard('curio_owl'), f2 = E.makeCard('curio_owl');
+  s.players[0].foresight.push(f1, f2);
+  const h1 = give(s, 0, 'neutral_scout');
+  const h2 = give(s, 0, 'neutral_bullet');
+  const fm = give(s, 0, 'final_moment');
+  E.playCard(s, 0, fm.uid);
+  assert(!!s.pendingForesightChoice, '先弹出预见区选择');
+  E.resolveForesightChoice(s, [f2.uid]);
+  assert(!!s.pendingHandChoice, '再弹出手牌选择');
+  assert(s.pendingHandChoice.cards.indexOf(f2) < 0, '刚换进来的那张不能再被换回去');
+  E.resolveHandChoice(s, [h1.uid]);
+  assert(s.players[0].hand.indexOf(f2) >= 0 && s.players[0].hand.indexOf(h1) < 0,
+    '指定的预见区牌进手牌，指定的手牌离手');
+  assert(s.players[0].foresight.indexOf(h1) >= 0 && s.players[0].foresight.indexOf(f2) < 0,
+    '两张确实对调了');
+  assert(s.players[0].hand.indexOf(h2) >= 0 && s.players[0].foresight.indexOf(f1) >= 0,
+    '没选中的牌不动');
 }
 
 console.log('测试 11：终末的群猫——入场复制一张，退场翻开一张');

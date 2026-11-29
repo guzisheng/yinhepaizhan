@@ -167,6 +167,43 @@ console.log('测试 10：终末的拨动使用牌库底并交换预见区');
   assert(s.players[0].foresight.indexOf(shift) >= 0, '终末的拨动可正常翻开');
 }
 
+console.log('测试 10b：终末的拨动——玩家自己挑预见区与手牌');
+{
+  const s = makeGame();
+  s.players[0].interactive = true;
+  s.players[0].deck.push(E.makeCard('little_wisdom'));
+  const f1 = E.makeCard('script_page'), f2 = E.makeCard('script_page');
+  s.players[0].foresight.push(f1, f2);
+  const h1 = give(s, 0, 'neutral_scout');
+  const h2 = give(s, 0, 'neutral_bullet');
+  const h3 = give(s, 0, 'curio_owl');
+  const shift = give(s, 0, 'end_shift');
+  E.playCard(s, 0, shift.uid);
+  assert(!!s.pendingForesightChoice, '弹出预见区选择');
+  assert(s.pendingForesightChoice.count === 2 && s.pendingForesightChoice.min === 1,
+    '最多选 2 张，至少 1 张');
+  E.resolveForesightChoice(s, [f2.uid]);
+  assert(!!s.pendingHandChoice && s.pendingHandChoice.count === 1,
+    '接着要求选等量手牌');
+  E.resolveHandChoice(s, [h3.uid]);
+  assert(s.players[0].hand.indexOf(f2) >= 0 && s.players[0].foresight.indexOf(h3) >= 0,
+    '按玩家指定的那两张完成交换');
+  assert(s.players[0].hand.indexOf(h1) >= 0 && s.players[0].hand.indexOf(h2) >= 0,
+    '没被选中的手牌原样保留');
+  assert(s.players[0].foresight.indexOf(f1) >= 0, '没被选中的预见区牌原样保留');
+}
+
+console.log('测试 10c：翻开牌库底那张被盖回过的牌也得翻它本人');
+{
+  const s = makeGame();
+  const bottom = E.makeCard('little_wisdom');
+  bottom.returned = true;   // 之前盖回过
+  s.players[0].deck.push(E.makeCard('neutral_scout'), bottom);
+  E.FX.revealBottom(s, 0);
+  assert(s.players[0].foresight.indexOf(bottom) >= 0, '牌库底那张仍然被翻开');
+  assert(bottom.returned === false, '盖回标记被清掉');
+}
+
 console.log('测试 11：康士坦丝翻开/入场/进阶');
 {
   const s = makeGame();

@@ -524,18 +524,51 @@
       }
     },
 
-    // 终末时刻：0 费的手牌/预见区互换，纯调度。
+    // 终末时刻：0 费的手牌/预见区互换，两张都由玩家指定。
     {
       id: 'final_moment', name: '终末时刻', faction: 'starhunter', type: 'spell', cost: 0,
-      text: '被翻开时加入手牌。将一张手牌加入预见区，将一张预见区中的卡牌加入手牌。',
+      text: '被翻开时加入手牌。选择一张预见区中的卡牌加入手牌，并选择一张手牌加入预见区。',
       onReveal: function (s, p, card) {
-        const idx = s.players[p].foresight.indexOf(card);
-        if (idx >= 0) s.players[p].foresight.splice(idx, 1);
-        if (s.players[p].hand.length < 9) s.players[p].hand.push(card);
-        else s.players[p].graveyard.push(card);
-        E.emit(s, 'draw', { player: p, uid: card.uid, defId: card.defId, source: 'final_moment' });
+        const side = s.players[p];
+        const fi = side.foresight.indexOf(card);
+        if (fi >= 0) side.foresight.splice(fi, 1);
+        const gi = side.graveyard.indexOf(card);
+        if (gi >= 0) side.graveyard.splice(gi, 1);
+        if (side.hand.indexOf(card) < 0) {
+          if (side.hand.length < 9) side.hand.push(card);
+          else side.graveyard.push(card);
+          E.emit(s, 'draw', { player: p, uid: card.uid, defId: card.defId, source: 'final_moment' });
+        }
+        // 去向自己处理好了：必须 return false，否则翻开流程会再把它塞回预见区
+        return false;
       },
-      onPlay: function (s, p) { FX.swapHandForesight(s, p, 1); }
+      onPlay: function (s, p) {
+        const side = s.players[p];
+        if (!side.foresight.length || !side.hand.length) return;
+        FX.requestForesightChoice(s, p, {
+          count: 1, min: 1,
+          prompt: '终末时刻：选择预见区中要加入手牌的卡',
+          onResolve: function (picked) {
+            const f = picked[0];
+            const fi = side.foresight.indexOf(f);
+            if (fi < 0) return;
+            side.foresight.splice(fi, 1);
+            if (side.hand.length < 9) side.hand.push(f);
+            else side.graveyard.push(f);
+            E.emit(s, 'draw', { player: p, uid: f.uid, defId: f.defId, source: 'final_moment' });
+            FX.requestHandChoice(s, p, {
+              count: 1, min: 1,
+              // 刚换进来的那张不能再被换回去，否则等于什么都没做
+              filter: function (c) { return c !== f; },
+              prompt: '终末时刻：选择一张手牌加入预见区',
+              onResolve: function (hs) {
+                const h = hs[0];
+                if (h) FX.addToForesight(s, p, h, false);
+              }
+            });
+          }
+        });
+      }
     },
 
     // 终末的群猫：自己复制自己，死了还能翻开一张。

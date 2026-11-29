@@ -172,7 +172,8 @@
 
   // 翻开 / 三选一 / 手牌选择 的弹窗要等玩家点，所以这段时间禁止其它操作
   function awaitingDecision() {
-    return !!(state && (state.pendingReveal || state.pendingPick || state.pendingHandChoice || state.pendingDeckChoice));
+    return !!(state && (state.pendingReveal || state.pendingPick || state.pendingHandChoice ||
+      state.pendingForesightChoice || state.pendingDeckChoice));
   }
 
   const $ = function (id) { return document.getElementById(id); };
@@ -1715,6 +1716,17 @@
     ensureAI();
   }
 
+  function answerForesightChoice(uids) {
+    try {
+      E.resolveForesightChoice(state, uids);
+    } catch (err) {
+      toast(err.message || '选择失败');
+    }
+    render();
+    checkResult();
+    ensureAI();
+  }
+
   function answerDeckChoice(uid) {
     try {
       E.resolveDeckChoice(state, uid);
@@ -1732,13 +1744,14 @@
     const pr = state.pendingReveal;
     const pp = state.pendingPick;
     const ph = state.pendingHandChoice;
+    const pf = state.pendingForesightChoice;
     const pd = state.pendingDeckChoice;
-    if (!pr && !pp && !ph && !pd) {
+    if (!pr && !pp && !ph && !pf && !pd) {
       ov.classList.add('hidden');
       return;
     }
     const body = $('decisionBody');
-    body.classList.toggle('handchoice', !!ph);
+    body.classList.toggle('handchoice', !!ph || !!pf);
     body.classList.toggle('deckchoice', !!pd);   // 牌组选择要更宽，卡多
     body.innerHTML = '';
 
@@ -1811,6 +1824,47 @@
       acts.appendChild(ok);
       if (ph.min < ph.count) {
         acts.appendChild(btn('取消', function () { answerHandChoice([]); }));
+      }
+      body.appendChild(acts);
+    } else if (pf) {
+      const head = document.createElement('div');
+      head.className = 'dchead';
+      head.innerHTML = '<span class="dctag">预见区</span><b>' + escapeHtml(pf.prompt) + '</b>';
+      body.appendChild(head);
+      const hint = document.createElement('span');
+      hint.className = 'dchint';
+      hint.textContent = '已选 ' + pf.picked.length + ' / ' + pf.count + ' 张（最多 ' +
+        pf.count + ' 张，至少 ' + pf.min + ' 张）；选中的将与手牌等量交换';
+      body.appendChild(hint);
+      const row = document.createElement('div');
+      row.className = 'dcrow deckpick';
+      pf.cards.forEach(function (c) {
+        const wrap = document.createElement('div');
+        wrap.className = 'dcpick' + (pf.picked.indexOf(c.uid) >= 0 ? ' picked' : '');
+        wrap.appendChild(cardEl(c, { cost: E.effectiveCost(c, pf.player), info: false }));
+        const t = document.createElement('div');
+        t.className = 'dcptext';
+        t.textContent = defOf(c).name + ' · ' + E.effectiveCost(c, pf.player) + ' 费';
+        wrap.appendChild(t);
+        wrap.addEventListener('click', function () {
+          const at = pf.picked.indexOf(c.uid);
+          if (at >= 0) pf.picked.splice(at, 1);
+          else if (pf.picked.length >= pf.count) {
+            pf.picked.shift();
+            pf.picked.push(c.uid);
+          } else pf.picked.push(c.uid);
+          renderDecision();
+        });
+        row.appendChild(wrap);
+      });
+      body.appendChild(row);
+      const acts = document.createElement('div');
+      acts.className = 'dcacts';
+      const ok = btn('确定', function () { answerForesightChoice(pf.picked.slice()); }, 'primary');
+      ok.disabled = pf.picked.length < pf.min;
+      acts.appendChild(ok);
+      if (pf.min < pf.count) {
+        acts.appendChild(btn('取消', function () { answerForesightChoice([]); }));
       }
       body.appendChild(acts);
     } else if (pd) {
@@ -3493,7 +3547,7 @@
     if (typeof location !== 'undefined') {
       const q = location.search || '';
       // 注意替代顺序：decksave 必须排在 deck 前面，否则会被 deck 抢先匹配
-      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|aesthetics|rules|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
+      const dm = /[?&]demo=(deckpick|decksave|cardpop|playreveal|aesthetics|rules|foresight|measure|deck|choice|target|multi|rush|info|drag|evolve|ability|reveal|pick|handchoice|advance|fx|pilefx|mulligan|spellchoice|countdown|token|memory)/.exec(q);
       // ?demo=decksave：自动组满 40 张 → 点「完成」→ 重开编辑器，把结果写进 document.title。
       // 用于在真实浏览器里验证牌组保存链路（UI 层唯一会写 localStorage 的地方）。
       if (dm && dm[1] === 'decksave') {
@@ -3664,6 +3718,23 @@
             foe.hand.push(c);
             render();
             revealEnemyPlay(c, function () {}, /[?&]hold=1/.test(q));
+          } catch (e) { /* 演示用 */ }
+          return;
+        }
+        // ?demo=foresight：弹出预见区选择（终末的拨动 / 终末时刻）
+        if (kind === 'foresight') {
+          try {
+            const me = state.players[PLAYER];
+            me.foresight.length = 0;
+            for (let i = 0; i < 4; i++) me.foresight.push(E.makeCard('curio_owl'));
+            me.interactive = true;
+            render();
+            E.requestForesightChoice(state, PLAYER, {
+              count: 2, min: 1,
+              prompt: '终末的拨动：选择预见区中最多 2 张卡与手牌交换',
+              onResolve: function () {}
+            });
+            render();
           } catch (e) { /* 演示用 */ }
           return;
         }
@@ -4009,6 +4080,7 @@
     toggleOption: toggleOption,
     confirmPending: confirmPending,
     answerHandChoice: answerHandChoice,
+    answerForesightChoice: answerForesightChoice,
     openDefInfo: openDefInfo,
     deckShuffled: function () { return myDeckShuffled; },
     deckPreview: function () { return deckPreviewId; },

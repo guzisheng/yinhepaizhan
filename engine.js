@@ -686,11 +686,15 @@
   function requestHandChoice(state, player, opts) {
     opts = opts || {};
     const side = state.players[player];
-    const count = Math.min(opts.count === undefined ? 1 : opts.count, side.hand.length);
+    // opts.filter 可以排除「刚从预见区换进手牌、不能再换回去」的那张
+    const pool = (opts.cards || side.hand).filter(function (c) {
+      return !opts.filter || opts.filter(c);
+    });
+    const count = Math.min(opts.count === undefined ? 1 : opts.count, pool.length);
     const done = typeof opts.onResolve === 'function' ? opts.onResolve : function () {};
     if (count <= 0) { done([]); return null; }
     if (!side.interactive) {
-      done(side.hand.slice(0, count));
+      done(pool.slice(0, count));
       return null;
     }
     state.pendingHandChoice = {
@@ -698,7 +702,7 @@
       count: count,
       min: opts.min === undefined ? count : Math.min(opts.min, count),
       prompt: opts.prompt || '选择手牌',
-      cards: side.hand.slice(),
+      cards: pool.slice(),
       picked: [],
       onResolve: done
     };
@@ -728,6 +732,57 @@
     });
     ph.onResolve(picked);
     return ph;
+  }
+
+  /**
+   * 从预见区里选最多 N 张（终末的拨动 / 终末时刻这类「预见区 ↔ 手牌」交换）。
+   * 和手牌选择共用一套弹窗样式，但候选池是 foresight，交换不触发「被翻开时」。
+   * non-interactive（AI / 测试）直接取前 N 张，不阻塞。
+   */
+  function requestForesightChoice(state, player, opts) {
+    opts = opts || {};
+    const side = state.players[player];
+    const pool = side.foresight.slice();
+    const done = typeof opts.onResolve === 'function' ? opts.onResolve : function () {};
+    const count = Math.min(opts.count === undefined ? 1 : opts.count, pool.length);
+    if (count <= 0) { done([]); return null; }
+    if (!side.interactive) { done(pool.slice(0, count)); return null; }
+    state.pendingForesightChoice = {
+      player: player,
+      count: count,
+      min: opts.min === undefined ? count : Math.min(opts.min, count),
+      prompt: opts.prompt || '选择预见区的牌',
+      cards: pool,
+      picked: [],
+      onResolve: done
+    };
+    emit(state, 'foresightChoiceAsk', {
+      player: player, count: state.pendingForesightChoice.count,
+      min: state.pendingForesightChoice.min,
+      prompt: state.pendingForesightChoice.prompt
+    });
+    return state.pendingForesightChoice;
+  }
+
+  function resolveForesightChoice(state, uids) {
+    const pf = state.pendingForesightChoice;
+    if (!pf) return null;
+    state.pendingForesightChoice = null;
+    const wanted = Array.isArray(uids) ? uids.map(Number) : [];
+    const picked = [];
+    for (const u of wanted) {
+      const c = pf.cards.find(function (x) { return x.uid === u; });
+      if (c && picked.indexOf(c) < 0) picked.push(c);
+    }
+    if (picked.length < pf.min) {
+      emit(state, 'foresightChoiceCancel', { player: pf.player });
+      return pf;
+    }
+    emit(state, 'foresightChoice', {
+      player: pf.player, uids: picked.map(function (c) { return c.uid; })
+    });
+    pf.onResolve(picked);
+    return pf;
   }
 
   /**
@@ -2230,9 +2285,12 @@
     revealBottom: function (state, player) {
       const side = state.players[player];
       if (!side.deck.length) return false;
-      const card = side.deck.pop();
-      side.deck.unshift(card);
-      return revealTop(state, player, 1, { mode: 'use' });
+      const idx = side.deck.length - 1;
+      const card = side.deck[idx];
+      // 「翻开牌库底的那一张」就是它本人：盖回标记要清掉，
+      // 旧实现把它挪到牌顶再走 revealTop，遇到这张牌被盖回过时会翻到别人。
+      card.returned = false;
+      return resolveOneReveal(state, player, idx, card);
     },
 
     // 变形手牌：保留 uid / 费用修正，其余按新卡重建（999 卡带）
@@ -2498,6 +2556,8 @@
     removeFromForesight: function (state, player, card) { return removeFromForesight(state, player, card); },
     requestHandChoice: function (state, player, opts) { return requestHandChoice(state, player, opts); },
     resolveHandChoice: function (state, uids) { return resolveHandChoice(state, uids); },
+    requestForesightChoice: function (state, player, opts) { return requestForesightChoice(state, player, opts); },
+    resolveForesightChoice: function (state, uids) { return resolveForesightChoice(state, uids); },
     requestDeckChoice: function (state, player, opts) { return requestDeckChoice(state, player, opts); },
     resolveDeckChoice: function (state, uid) { return resolveDeckChoice(state, uid); },
     tickAilments: function (state, player) { tickAilments(state, player); },
@@ -3004,6 +3064,8 @@
     resolvePendingPick: resolvePendingPick,
     requestHandChoice: requestHandChoice,
     resolveHandChoice: resolveHandChoice,
+    requestForesightChoice: requestForesightChoice,
+    resolveForesightChoice: resolveForesightChoice,
     requestDeckChoice: requestDeckChoice,
     resolveDeckChoice: resolveDeckChoice,
     afterReveal: afterReveal,

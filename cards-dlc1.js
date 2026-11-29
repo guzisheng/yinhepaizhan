@@ -42,10 +42,39 @@
     return true;
   }
 
-  // 终末的拨动：翻开牌库底 + 预见区与手牌等量交换
+  // 终末的拨动：翻开牌库底的一张牌，然后让玩家自己挑预见区与手牌交换。
+  // 以前是自动换前两张 —— 卡面写的是「选择预见区的最多2张卡」，不能替玩家做主。
   function endShuffle(s, p) {
     FX.revealBottom(s, p);
-    FX.swapHandForesight(s, p, 2);
+    const side = s.players[p];
+    if (!side.foresight.length || !side.hand.length) return;
+    FX.requestForesightChoice(s, p, {
+      count: Math.min(2, side.foresight.length),
+      min: 1,
+      prompt: '终末的拨动：选择预见区中最多 2 张卡与手牌交换',
+      onResolve: function (picked) {
+        const fs = picked.filter(function (c) { return side.foresight.indexOf(c) >= 0; }).slice(0, 2);
+        if (!fs.length) return;
+        FX.requestHandChoice(s, p, {
+          count: fs.length,
+          min: fs.length,
+          prompt: '终末的拨动：选择 ' + fs.length + ' 张手牌与预见区交换',
+          onResolve: function (hs) {
+            const hands = hs.filter(function (c) { return side.hand.indexOf(c) >= 0; }).slice(0, fs.length);
+            for (let i = 0; i < hands.length; i++) {
+              const fi = side.foresight.indexOf(fs[i]);
+              const hi = side.hand.indexOf(hands[i]);
+              if (fi < 0 || hi < 0) continue;
+              side.foresight[fi] = hands[i];
+              side.hand[hi] = fs[i];
+            }
+            if (hands.length) {
+              E.emit(s, 'swapHandForesight', { player: p, count: hands.length, chosen: true });
+            }
+          }
+        });
+      }
+    });
   }
 
   // 拓星者：对目标及相邻角色各 1 伤，回复一次进阶次数
