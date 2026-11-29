@@ -511,7 +511,8 @@
   // 效果全文里把「进阶效果：」之后那段染成金色，常驻/进阶一眼分清；
   // 文中提到的衍生牌（例如「零分！」）标黄并可点击查看那张牌的具体信息。
   let tokenNameMap = null;
-  function tokenDefByName(name) {
+  let tokenNamesSorted = null;
+  function getTokenNameMap() {
     if (!tokenNameMap) {
       tokenNameMap = {};
       Object.keys(E.CARD_DEFS).forEach(function (id) {
@@ -523,27 +524,52 @@
         const m = /^「([^」]+)」/.exec(d.name);
         if (m) tokenNameMap[m[1]] = id;
       });
+      // 长的牌子先匹配，否则「开拓路标·毁灭」会先被「开拓路标」截断
+      tokenNamesSorted = Object.keys(tokenNameMap)
+        .filter(function (n) { return n.length >= 2; })
+        .sort(function (a, b) { return b.length - a.length; });
     }
-    return tokenNameMap[name];
+    return tokenNameMap;
   }
+  function tokenDefByName(name) { return getTokenNameMap()[name]; }
 
+  // 既认「零分！」这种带引号的引用，也认「召唤一张账账」这种裸写的衍生牌名。
+  // 以前只扫引号，开拓路标这种没加引号 / 只写了家族名的牌就完全点不动。
   function linkTokens(text) {
+    if (!text) return '';
+    const map = getTokenNameMap();
+    const names = tokenNamesSorted || [];
+    const link = function (label, id) {
+      return '<span class="tok-link" data-def="' + escapeHtml(id) +
+        '" title="点击查看衍生牌详情">' + escapeHtml(label) + '</span>';
+    };
     let out = '';
     let i = 0;
-    const re = /「([^」]+)」/g;
-    let m;
-    while ((m = re.exec(text))) {
-      out += escapeHtml(text.slice(i, m.index));
-      const id = tokenDefByName(m[1]);
-      if (id) {
-        out += '<span class="tok-link" data-def="' + escapeHtml(id) +
-          '" title="点击查看衍生牌详情">' + escapeHtml(m[0]) + '</span>';
-      } else {
-        out += escapeHtml(m[0]);
+    while (i < text.length) {
+      // 带引号：整个「XXX」是一个引用，别名也算
+      if (text[i] === '「') {
+        const end = text.indexOf('」', i + 1);
+        if (end > i) {
+          const id = map[text.slice(i + 1, end)];
+          out += id ? link(text.slice(i, end + 1), id) : escapeHtml(text.slice(i, end + 1));
+          i = end + 1;
+          continue;
+        }
       }
-      i = re.lastIndex;
+      // 裸写：按最长优先匹配衍生牌名
+      let hit = null;
+      for (let k = 0; k < names.length; k++) {
+        if (text.startsWith(names[k], i)) { hit = names[k]; break; }
+      }
+      if (hit) {
+        out += link(hit, map[hit]);
+        i += hit.length;
+      } else {
+        out += escapeHtml(text[i]);
+        i += 1;
+      }
     }
-    return out + escapeHtml(text.slice(i));
+    return out;
   }
 
   function highlightAdv(text) {

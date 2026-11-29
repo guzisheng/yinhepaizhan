@@ -1320,6 +1320,43 @@ async function main() {
     els.infoOverlay.dispatch('click', { target: els.infoOverlay });
   }
 
+  console.log('测试 14c：开拓者描述里的开拓路标可点');
+  {
+    const st = UI.state();
+    st.players[0].hand.length = 0;
+    st.players[0].hand.push(E.makeCard('trailblazer'));
+    UI.render();
+    const el = handElByName('开拓者');
+    assert(!!el, '手牌渲染出开拓者');
+    el.dispatch('contextmenu', { preventDefault() {} });
+    const html = els.infoText.innerHTML;
+    assert(/<span class="tok-link" data-def="signpost_destruction"/.test(html),
+      '「开拓路标·毁灭」成为可点链接');
+    assert(/<span class="tok-link" data-def="signpost_joy"/.test(html),
+      '「开拓路标·欢愉」成为可点链接');
+    const links = (html.match(/class="tok-link"/g) || []).length;
+    assert(links === 5, '五张开拓路标都能点（实际 ' + links + '）');
+    UI.openDefInfo('signpost_joy');
+    assert(els.infoTitle.textContent === '开拓路标·欢愉', '点开的是对应那张开拓路标详情');
+    els.infoOverlay.dispatch('click', { target: els.infoOverlay });
+  }
+
+  console.log('测试 14d：没加引号的衍生牌名也能点');
+  {
+    const st = UI.state();
+    st.players[0].hand.length = 0;
+    st.players[0].hand.push(E.makeCard('himeko_departure'));
+    UI.render();
+    const el = handElByName('姬子·启行');
+    assert(!!el, '手牌渲染出姬子·启行');
+    el.dispatch('contextmenu', { preventDefault() {} });
+    assert(/<span class="tok-link" data-def="joint_verdict"/.test(els.infoText.innerHTML),
+      '裸写的「开拓同行·裁决」也被标成可点链接');
+    assert(/<span class="tok-link" data-def="joint_crush"/.test(els.infoText.innerHTML),
+      '裸写的「开拓同行·歼破」也被标成可点链接');
+    els.infoOverlay.dispatch('click', { target: els.infoOverlay });
+  }
+
   console.log('测试 15：忆质费用角标显示忆质消耗量');
   {
     const st = UI.state();

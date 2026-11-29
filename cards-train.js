@@ -36,7 +36,7 @@
       health: 1,
       traits: ['无名客'],
       advanceWithFuel: 2,
-      text: '本角色可以使用2开拓燃料代替进阶次数进行进阶。打出效果：抽一张牌。进阶效果：选择一个开拓路标法术获取。',
+      text: '本角色可以使用2开拓燃料代替进阶次数进行进阶。打出效果：抽一张牌。进阶效果：从以下开拓路标中选择一张加入手牌：「开拓路标·毁灭」「开拓路标·存护」「开拓路标·同谐」「开拓路标·记忆」「开拓路标·欢愉」。',
       onEnterFromHand: function (s, p) { FX.draw(s, p, 1); },
       advanceSpellOptions: ['signpost_destruction', 'signpost_preservation', 'signpost_harmony', 'signpost_memory', 'signpost_joy'],
       needAdvanceChoice: function () {
