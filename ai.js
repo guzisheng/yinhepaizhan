@@ -6,7 +6,8 @@
  * 这样状态变化（手牌减少、角色已攻击、进阶点耗尽）都能被下一轮看到，不会出现失效的 uid。
  *
  * 需要选择的牌：出牌前调用 E.describeChoice 拿到选择描述，按启发式算好 chosen 随动作一起返回。
- * 动作形如 { type:'play', uid, chosen:{ option } | { targets:[uid|null] } }。
+ * 动作形如 { type:'play', uid, chosen:{ option } | { targets:[uid|null] } }、
+ * { type:'evolve', uid, advanceTarget?, advanceOption? }。
  */
 (function (root) {
   'use strict';
@@ -52,6 +53,82 @@
     var def = E.getDef(card);
     var m = /造成\s*(\d+)\s*点/.exec(def.text || '');
     return m ? parseInt(m[1], 10) : 0;
+  }
+
+  // 出牌优先级：基础分是费用，这里给「引擎牌 / 联动核心」额外加权。
+  // 姬子·启行不是 4 费 1/1，她是星穹列车免费的进阶引擎 + 燃料追击核心。
+  function playScore(state, player, card) {
+    var def = E.getDef(card);
+    var score = costOf(card, player) * 10;
+    if (card.defId === 'himeko_departure') score += 45;
+    if (def.advanceWithFuel) score += 12;
+    if (typeof def.onEnterFromHand === 'function' && /燃料|忆质|资本|协作/.test(def.text || '')) {
+      score += 10;
+    }
+    // 手上有姬子时，给她本体的强化法术优先打出；没有姬子时 needChoice 会挡住。
+    if (card.defId === 'joint_crush' &&
+      state.players[player].field.some(function (c) { return c.defId === 'himeko_departure'; })) {
+      score += 25;
+    }
+    return score;
+  }
+
+  // 进阶优先级：免费 / 燃料进阶、带进阶收益的卡优先于白板高攻。
+  function evolveScore(state, player, card) {
+    var def = E.getDef(card);
+    var score = card.attack * 3 + card.health;
+    if (def.freeAdvance || card.freeAdvance) score += 60;
+    if (def.advanceWithFuel) score += 18;
+    if (def.advanceSpellOptions) score += 50;
+    if (def.onAdvance) score += 15;
+    if (def.onEvolve) score += 8;
+    if (card.defId === 'himeko_departure') score += 80;
+    return score;
+  }
+
+  // 进阶选项偏好：姬子优先「歼破」把本体变成持续输出核心；
+  // 只有场面明显需要群 buff / 双目标伤害时才退而选「裁决」。
+  var ADVANCE_OPTION_PREF = {
+    himeko_departure: function (state, player, card, spec) {
+      var allyCount = state.players[player].field.length;
+      var foeCount = state.players[1 - player].field.length;
+      if (allyCount >= 3 && foeCount >= 2) return [0, 1];
+      return [1, 0];
+    },
+    trailblazer: function () { return [0]; }
+  };
+
+  function planEvolve(state, player, card) {
+    var act = { type: 'evolve', uid: card.uid };
+    var spec = E.describeAdvanceChoice(state, player, card.uid);
+    if (!spec || !spec.legal) return act;
+    if (spec.kind === 'option') {
+      var pref = ADVANCE_OPTION_PREF[card.defId]
+        ? ADVANCE_OPTION_PREF[card.defId](state, player, card, spec)
+        : null;
+      var order = [];
+      if (pref) {
+        for (var i = 0; i < pref.length; i++) {
+          if (pref[i] >= 0 && pref[i] < spec.options.length && order.indexOf(pref[i]) < 0) {
+            order.push(pref[i]);
+          }
+        }
+      }
+      for (var j = 0; j < spec.options.length; j++) {
+        if (order.indexOf(j) < 0) order.push(j);
+      }
+      if (order.length) act.advanceOption = order[0];
+      return act;
+    }
+    if (spec.candidates.length) {
+      var sorted = spec.candidates.slice().sort(function (a, b) {
+        return (b.attack - a.attack) || (b.health - a.health);
+      });
+      act.advanceTarget = sorted[0].uid;
+    } else if (spec.allowLeader) {
+      act.advanceTarget = null;
+    }
+    return act;
   }
 
   // 特定卡牌的选项偏好（按意愿从高到低排列）
@@ -167,10 +244,12 @@
     var foe = 1 - player;
     var foeSide = state.players[foe];
 
-    // --- 1. 出牌：优先打出费用最高的可出牌，把费用用满 ---
+    // --- 1. 出牌：费用为主，但把「引擎牌 / 联动核心」提前 ---
     var playable = side.hand.filter(function (c) { return E.canPlay(state, player, c.uid); });
     if (playable.length > 0) {
-      playable.sort(function (a, b) { return costOf(b, player) - costOf(a, player); });
+      playable.sort(function (a, b) {
+        return playScore(state, player, b) - playScore(state, player, a);
+      });
       for (var i = 0; i < playable.length; i++) {
         // 决策过程中若有其他效果改了费用/手牌，这里再确认一次，
         // 不允许把当前无法支付的牌交给外层执行。
@@ -181,7 +260,17 @@
       }
     }
 
-    // --- 2. 攻击 ---
+    // --- 2. 进阶：在攻击前完成，让 +1/+1 与进阶收益当回合就能用上 ---
+    // 姬子·启行这类免费进阶核心尤其关键：先进阶再让无名客攻击，追击才会发动。
+    var candidates = side.field.filter(function (c) { return E.canEvolve(state, player, c.uid); });
+    if (candidates.length > 0) {
+      candidates.sort(function (a, b) {
+        return evolveScore(state, player, b) - evolveScore(state, player, a);
+      });
+      return planEvolve(state, player, candidates[0]);
+    }
+
+    // --- 3. 攻击 ---
     var attackers = side.field.filter(function (c) { return E.canAttack(state, player, c.uid); });
     if (attackers.length > 0) {
       attackers.sort(function (a, b) { return b.attack - a.attack; });
@@ -209,17 +298,13 @@
       }
     }
 
-    // --- 3. 进阶：给攻击力最高的角色 ---
-    var candidates = side.field.filter(function (c) { return E.canEvolve(state, player, c.uid); });
-    if (candidates.length > 0) {
-      candidates.sort(function (a, b) { return b.attack - a.attack; });
-      return { type: 'evolve', uid: candidates[0].uid };
-    }
-
     return { type: 'end' };
   }
 
-  var api = { nextAction: nextAction, planPlay: planPlay, estimateDamage: estimateDamage };
+  var api = {
+    nextAction: nextAction, planPlay: planPlay, planEvolve: planEvolve,
+    playScore: playScore, evolveScore: evolveScore, estimateDamage: estimateDamage
+  };
   root.CardAI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

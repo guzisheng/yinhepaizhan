@@ -3374,7 +3374,9 @@
         }
       }
       else if (act.type === 'attack') E.attack(state, ENEMY, act.uid, act.targetUid);
-      else if (act.type === 'evolve') E.evolve(state, ENEMY, act.uid);
+      else if (act.type === 'evolve') {
+        E.evolve(state, ENEMY, act.uid, act.advanceTarget, act.advanceOption);
+      }
       else {
         E.endTurn(state);
         render();

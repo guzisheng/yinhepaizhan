@@ -20,7 +20,7 @@ function runSide(state, p, maxSteps) {
     if (act.type === 'end') { E.endTurn(state); return; }
     if (act.type === 'play') E.playCard(state, p, act.uid, undefined, act.chosen);
     else if (act.type === 'attack') E.attack(state, p, act.uid, act.targetUid);
-    else if (act.type === 'evolve') E.evolve(state, p, act.uid);
+    else if (act.type === 'evolve') E.evolve(state, p, act.uid, act.advanceTarget, act.advanceOption);
     steps++;
   }
   if (steps >= maxSteps) throw new Error('AI 步数超限，疑似死循环');
