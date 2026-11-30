@@ -1687,6 +1687,36 @@ async function main() {
     assert(els.rotateHint._classes.has('hidden'), '桌面宽窗口不拦');
   }
 
+  console.log('测试 20：联机共享选择只由归属方处理');
+  {
+    const st = startGameAsPlayerFirst();
+    const enemy = 1;
+    st.pendingHandChoice = {
+      player: enemy,
+      cards: [st.players[enemy].hand[0]],
+      picked: [], count: 1, min: 1,
+      prompt: '对方正在选择'
+    };
+    UI.render();
+    assert(els.decisionOverlay._classes.has('hidden'), '对方的选择不会弹到本地替他点');
+
+    st.pendingHandChoice.player = 0;
+    UI.render();
+    assert(!els.decisionOverlay._classes.has('hidden'), '归属本地的选择仍正常弹出');
+
+    st.pendingHandChoice = null;
+    UI.render();
+    assert(els.decisionOverlay._classes.has('hidden'), '选择清除后弹窗收起');
+
+    // PvP 激活时即使轮到“敌方”，本地 AI 也不能代打
+    win.PvP = { active: function () { return true; } };
+    st.active = 1;
+    const logBefore = st.log.length;
+    UI.aiStep();
+    assert(st.log.length === logBefore, '房间对战激活时 AI 不再接管敌方行动');
+    delete win.PvP;
+  }
+
   console.log('\nUI 选择流程测试全部通过（' + passed + ' 项断言）');
 }
 main().catch(e => { console.error(e.message); process.exit(1); });

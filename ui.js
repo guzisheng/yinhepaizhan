@@ -180,6 +180,7 @@
   let attackerUid = null;
   let selected = null;
   let aiTimer = null;
+  let pvpMode = false;   // 房间对战期间彻底禁用本地 AI（含已排队的定时器）
   let logClearedAt = 0;
   // 战斗动画：只消费 render 之间新增的 log 事件，避免重复播放
   let fxLogIndex = 0;
@@ -190,10 +191,15 @@
   // 进阶选目标时 card 为 null、改用 evolveUid
   let pending = null;
 
+  // pending 结构都带 player；联机时只有归属本地座位的选择才该由我处理。
+  function pendingMine(p) { return !!p && (p.player === undefined || p.player === PLAYER); }
+
   // 翻开 / 三选一 / 手牌选择 的弹窗要等玩家点，所以这段时间禁止其它操作
   function awaitingDecision() {
-    return !!(state && (state.pendingReveal || state.pendingPick || state.pendingHandChoice ||
-      state.pendingForesightChoice || state.pendingDeckChoice));
+    if (!state) return false;
+    return pendingMine(state.pendingReveal) || pendingMine(state.pendingPick) ||
+      pendingMine(state.pendingHandChoice) || pendingMine(state.pendingForesightChoice) ||
+      pendingMine(state.pendingDeckChoice);
   }
 
   const $ = function (id) { return document.getElementById(id); };
@@ -925,6 +931,8 @@
   }
 
   function startGame() {
+    pvpMode = false;
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
     const mine = FACTIONS.filter(function (f) { return f.key === $('pickA').value; })[0];
     const bKey = $('pickB').value;
     // 「随机阵营」：从六个里抽一个当对手
@@ -1829,6 +1837,7 @@
   // 这里把它摆出来；玩家点完才继续，期间禁止其它操作。
   // ---------------------------------------------------------------------------
   function answerReveal(use) {
+    if (!pendingMine(state && state.pendingReveal)) return;
     try {
       E.resolvePendingReveal(state, use);
     } catch (err) {
@@ -1840,6 +1849,7 @@
   }
 
   function answerPick(uid) {
+    if (!pendingMine(state && state.pendingPick)) return;
     try {
       E.resolvePendingPick(state, uid);
     } catch (err) {
@@ -1851,6 +1861,7 @@
   }
 
   function answerHandChoice(uids) {
+    if (!pendingMine(state && state.pendingHandChoice)) return;
     try {
       E.resolveHandChoice(state, uids);
     } catch (err) {
@@ -1862,6 +1873,7 @@
   }
 
   function answerForesightChoice(uids) {
+    if (!pendingMine(state && state.pendingForesightChoice)) return;
     try {
       E.resolveForesightChoice(state, uids);
     } catch (err) {
@@ -1873,6 +1885,7 @@
   }
 
   function answerDeckChoice(uid) {
+    if (!pendingMine(state && state.pendingDeckChoice)) return;
     try {
       E.resolveDeckChoice(state, uid);
     } catch (err) {
@@ -1886,11 +1899,12 @@
   function renderDecision() {
     const ov = $('decisionOverlay');
     if (!ov || !state) return;
-    const pr = state.pendingReveal;
-    const pp = state.pendingPick;
-    const ph = state.pendingHandChoice;
-    const pf = state.pendingForesightChoice;
-    const pd = state.pendingDeckChoice;
+    // 联机时共享状态里可能挂着对方的选择；那不是给我点的，不能显示也不能替他点。
+    const pr = pendingMine(state.pendingReveal) ? state.pendingReveal : null;
+    const pp = pendingMine(state.pendingPick) ? state.pendingPick : null;
+    const ph = pendingMine(state.pendingHandChoice) ? state.pendingHandChoice : null;
+    const pf = pendingMine(state.pendingForesightChoice) ? state.pendingForesightChoice : null;
+    const pd = pendingMine(state.pendingDeckChoice) ? state.pendingDeckChoice : null;
     if (!pr && !pp && !ph && !pf && !pd) {
       ov.classList.add('hidden');
       return;
@@ -3310,7 +3324,7 @@
   // ---------------------------------------------------------------------------
   function ensureAI() {
     if (!state || state.phase === 'over') return;
-    if (window.PvP && window.PvP.active()) return;   // 房间对战由远端玩家行动
+    if (pvpMode || (window.PvP && window.PvP.active())) return;   // 房间对战由远端玩家行动
     if (awaitingDecision()) return;      // 玩家还有翻开/三选一没点，AI 得等
     if (state.active !== ENEMY) return;
     if (aiTimer) return;
@@ -3320,6 +3334,7 @@
 
   function aiStep() {
     aiTimer = null;
+    if (pvpMode || (window.PvP && window.PvP.active())) return;
     if (!state || state.phase === 'over' || state.active !== ENEMY) { render(); return; }
     if (awaitingDecision()) { render(); return; }
     if (playRevealCb) return;          // 亮牌浮层还开着，等玩家看完再继续
@@ -3544,6 +3559,8 @@
   }
 
   function enterPvp(room) {
+    pvpMode = true;
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
     setSeat(room.seat);
     $('startOverlay').classList.add('hidden');
     $('resultOverlay').classList.add('hidden');
@@ -3678,11 +3695,18 @@
     $('allyFacChip').onclick = function (e) { e.stopPropagation(); openAbility(); };
     $('enemyFacChip').onclick = function (e) { e.stopPropagation(); openAbility(); };
     $('restartBtn').onclick = function () {
+      pvpMode = false;
+      if (window.PvP) window.PvP.stop();
       if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      setSeat(0);
       $('resultOverlay').classList.add('hidden');
       $('startOverlay').classList.remove('hidden');
     };
     $('againBtn').onclick = function () {
+      pvpMode = false;
+      if (window.PvP) window.PvP.stop();
+      if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      setSeat(0);
       $('resultOverlay').classList.add('hidden');
       $('startOverlay').classList.remove('hidden');
     };
