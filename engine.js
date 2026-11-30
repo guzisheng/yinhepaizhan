@@ -87,6 +87,18 @@
     if (deckIds.length !== DECK_SIZE) {
       problems.push('牌组必须正好 ' + DECK_SIZE + ' 张，当前 ' + deckIds.length + ' 张');
     }
+    // 黄泉携带规则：带她时，牌组里最多 4 张其他职业的持续伤害牌
+    if (deckIds.indexOf('p2_acheron') >= 0) {
+      const dot = deckIds.filter(function (id) {
+        const d = CARD_DEFS[id];
+        if (!d || !d.faction || d.faction === 'neutral' || isToken(d)) return false;
+        const t = d.text || '';
+        return /灼烧|裂伤|奥迹|触电|震荡/.test(t);
+      });
+      if (dot.length > 4) {
+        problems.push('携带「虚无的自灭·黄泉」时，其他职业的持续伤害牌最多 4 张（当前 ' + dot.length + ' 张）');
+      }
+    }
     return { ok: problems.length === 0, size: deckIds.length, problems: problems };
   }
   const MAX_EVOLVE = 2;
@@ -183,6 +195,8 @@
       leaderShock: 0,
       leaderBurn: 0,
       leaderWound: 0,
+      leaderStagger: 0,
+      leaderStrongStagger: 0,
       maxEnergyBonus: 0,
       energyPenaltyNextTurn: 0,
       capitalGainAccum: 0,
@@ -259,8 +273,11 @@
       noLeaderAttack: false,
       shock: 0,
       burn: 0,
-      // 裂伤：每回合造成等量伤害且层数不递减（与触电/灼烧的「每层掉1点、层数-1」区分）
+      // 灼烧 / 裂伤：回合开始 1 点伤害、层数 -1；触电仍是每层 1 点、层数 -1
       wound: 0,
+      // 震荡 / 强烈震荡（卡包二）：两层震荡转为强烈震荡，持续一回合
+      stagger: 0,
+      strongStagger: 0,
       tokens: []
     };
     return card;
@@ -320,6 +337,25 @@
     if (def && typeof def.onAddedToHand === 'function') {
       def.onAddedToHand(state, player, card, source);
     }
+  }
+
+  // 给「施放者手牌中监听负面状态的卡」（卡包二·黄泉）发通知。
+  // target 为 null 表示挂在牌手身上的状态。
+  function notifyNegativeStatus(state, sourcePlayer, target, targetPlayer) {
+    for (const card of state.players[sourcePlayer].hand.slice()) {
+      if (typeof card.onNegativeStatus === 'function') {
+        card.onNegativeStatus(state, sourcePlayer, card, target, targetPlayer);
+      } else {
+        const d = getDef(card);
+        if (d && typeof d.onNegativeStatus === 'function') {
+          d.onNegativeStatus(state, sourcePlayer, card, target, targetPlayer);
+        }
+      }
+    }
+    emit(state, 'negativeStatus', {
+      player: sourcePlayer, targetPlayer: targetPlayer,
+      uid: target ? target.uid : null, defId: target ? target.defId : null
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -560,6 +596,15 @@
     const side = state.players[player];
     side.deck.splice(deckIndex, 1);
     emit(state, 'reveal', { player: player, uid: card.uid, defId: card.defId });
+    // 「任意牌被翻开时」观察钩子（卡包二·末日幻影：持续回合 -1）
+    for (let p = 0; p < 2; p++) {
+      for (const watcher of state.players[p].field.slice()) {
+        const wdef = getDef(watcher);
+        if (typeof wdef.onAnyReveal === 'function') {
+          wdef.onAnyReveal(state, p, watcher, player, card);
+        }
+      }
+    }
     const def = getDef(card);
     let result;
     if (typeof def.onReveal === 'function') result = def.onReveal(state, player, card);
@@ -1136,6 +1181,16 @@
       def.onLeave(state, player, card, reason);
     }
     if (def.onExit) def.onExit(state, player, card, reason);
+    // 「敌方角色被破坏时」观察钩子（卡包二·波提欧）。只看真正被破坏 / 牺牲。
+    if (reason === 'destroyed' || reason === 'sacrificed') {
+      const foe = other(player);
+      for (const watcher of state.players[foe].field.slice()) {
+        const wdef = getDef(watcher);
+        if (typeof wdef.onEnemyDestroyed === 'function') {
+          wdef.onEnemyDestroyed(state, foe, watcher, card, reason);
+        }
+      }
+    }
     // 新手任务进行时：退场时触发被翻开效果并进入预见区
     if (card.grantForesightOnLeave) addToForesight(state, player, card, true);
     emit(state, 'leave', { player: player, uid: card.uid, defId: card.defId, reason: reason });
@@ -1681,12 +1736,24 @@
         if (wdef.onSpellCast) wdef.onSpellCast(state, player, watcher, card);
       }
       side.graveyard.push(card);
-      // 法术结算完进弃牌区：UI 用它播放「手牌 → 弃牌区」动画
-      emit(state, 'discard', { player: player, uid: card.uid, defId: card.defId, reason: 'spell' });
+      // 「使用后洗回牌组」（卡包二·末日幻影赋予的可能性法术）
+      if (card.reusableSpell) {
+        side.graveyard.splice(side.graveyard.indexOf(card), 1);
+        side.deck.push(card);
+        card.returned = false;
+        emit(state, 'shuffleIntoDeck', { player: player, uid: card.uid, defId: card.defId });
+      } else {
+        // 法术结算完进弃牌区：UI 用它播放「手牌 → 弃牌区」动画
+        emit(state, 'discard', { player: player, uid: card.uid, defId: card.defId, reason: 'spell' });
+      }
     } else if (def.type === 'follower') {
       enterField(state, player, card, true);
     } else if (def.type === 'amulet') {
       enterField(state, player, card, true);
+    }
+    // 乱破进阶赋予的「打出效果：自动进阶」
+    if (card.autoEvolveOnPlay && (def.type === 'follower' || def.type === 'amulet')) {
+      FX.autoEvolve(state, player, card);
     }
 
     cleanupDeaths(state);
@@ -1724,6 +1791,8 @@
     if (!loc || loc.zone !== 'field') return false;
     const card = loc.card;
     if (card.cannotAttack) return false;
+    if (card.strongStagger > 0) return false;
+    if (card.cannotAttackUntilTurn && card.cannotAttackUntilTurn > state.turn) return false;
     return card.canAttack && card.attack > 0;
   }
 
@@ -1748,6 +1817,7 @@
     opts = opts || {};
     if (!opts.viaEffect && !canAttack(state, player, uid)) throw new Error('该角色无法攻击');
     const attacker = findCard(state, uid).card;
+    if (attacker.strongStagger > 0) throw new Error('强烈震荡中无法攻击');
     const enemy = other(player);
     let defender = null;
     if (targetUid !== undefined && targetUid !== null) {
@@ -1900,7 +1970,7 @@
   // 唯一例外是 FX.autoEvolve 的自动进阶，它不占回合限制也不消耗进阶点。
   function evolveMode(def, state, player, card) {
     if (def.advanceWithFuel) return 'fuel';
-    if (def.freeAdvance) return 'free';
+    if (def.freeAdvance || (card && card.freeAdvance)) return 'free';
     // 条件免进阶次数（椒丘：牌手血量不低于 15）
     if (typeof def.canFreeAdvance === 'function' &&
         def.canFreeAdvance(state, player, card)) return 'free';
@@ -2230,6 +2300,17 @@
       const def = getDef(card);
       if (def.onTurnEnd) def.onTurnEnd(state, player, card);
     }
+    // 「敌方回合结束时」观察钩子（卡包二·砂金）：对场上的卡牌拥有者触发
+    const foe = other(player);
+    for (const card of state.players[foe].field.slice()) {
+      const fdef = getDef(card);
+      if (typeof fdef.onEnemyTurnEnd === 'function') {
+        fdef.onEnemyTurnEnd(state, foe, card);
+      }
+    }
+    // 强烈震荡只持续一回合：在该角色的回合结束时清除
+    for (const card of side.field.slice()) card.strongStagger = 0;
+    side.leaderStrongStagger = 0;
     // 星际和平公司阵营能力：回合结束时，剩余费用优先偿还负债，
     // 抵完负债还有剩的部分才转成资本（只有实际获得的资本才回血）
     if (side.faction === 'ipc' && side.energy > 0) {
@@ -2469,6 +2550,7 @@
 
     addToHand: function (state, player, defId, count, mutate) {
       count = count || 1;
+      let last = null;
       for (let i = 0; i < count; i++) {
         if (state.players[player].hand.length >= HAND_LIMIT) break;
         const card = makeCard(defId);
@@ -2477,7 +2559,9 @@
         // 「由于其他卡牌效果加入手牌时」钩子：只有效果置入手牌才触发，抽牌不算。
         notifyAddedToHand(state, player, card, 'addToHand');
         emit(state, 'draw', { player: player, uid: card.uid, defId: card.defId, source: 'addToHand' });
+        last = card;
       }
+      return last;
     },
 
     gainEnergy: function (state, player, n) {
@@ -2559,15 +2643,45 @@
     resolveHandChoice: function (state, uids) { return resolveHandChoice(state, uids); },
     requestForesightChoice: function (state, player, opts) { return requestForesightChoice(state, player, opts); },
     resolveForesightChoice: function (state, uids) { return resolveForesightChoice(state, uids); },
+    // 预见区 → 手牌的统一入口（卡包二·葬仪知宾：费用归 0）
+    moveForesightToHand: function (state, player, card, mutate) {
+      const side = state.players[player];
+      const idx = side.foresight.indexOf(card);
+      if (idx < 0) return false;
+      side.foresight.splice(idx, 1);
+      if (side.hand.length >= HAND_LIMIT) {
+        side.graveyard.push(card);
+        emit(state, 'burn', { player: player, defId: card.defId, reason: 'handFull' });
+        return false;
+      }
+      side.hand.push(card);
+      if (typeof mutate === 'function') mutate(card);
+      for (const watcher of side.field.slice()) {
+        const wdef = getDef(watcher);
+        if (typeof wdef.onForesightToHand === 'function') {
+          wdef.onForesightToHand(state, player, watcher, card);
+        }
+      }
+      notifyAddedToHand(state, player, card, 'foresight');
+      emit(state, 'draw', { player: player, uid: card.uid, defId: card.defId, source: 'foresight' });
+      return true;
+    },
     requestDeckChoice: function (state, player, opts) { return requestDeckChoice(state, player, opts); },
     resolveDeckChoice: function (state, uid) { return resolveDeckChoice(state, uid); },
     tickAilments: function (state, player) { tickAilments(state, player); },
 
     // 附加触电/灼烧
     applyAilment: function (state, player, target, kind, n) {
-      if (!target) { state.players[player]['leader' + (kind === 'shock' ? 'Shock' : 'Burn')] += n; return; }
+      if (!target) {
+        state.players[player]['leader' + (kind === 'shock' ? 'Shock' : 'Burn')] += n;
+        notifyNegativeStatus(state, other(player), null, player);
+        return;
+      }
       target[kind] = (target[kind] || 0) + n;
+      const loc = findCard(state, target.uid);
+      if (loc) notifyNegativeStatus(state, other(loc.player), target, loc.player);
     },
+    notifyNegativeStatus: notifyNegativeStatus,
 
     // 弱点修改（敌方牌手受伤 +1，持续 N 个回合）
     grantWeakness: function (state, player, n) {
@@ -2636,8 +2750,12 @@
       for (const c of state.players[enemy].field) {
         if (c.stealth) continue;
         c.arcana += n;
+        notifyNegativeStatus(state, player, c, enemy);
       }
-      if (opts.leader !== false) state.players[enemy].leaderArcana += n;
+      if (opts.leader !== false) {
+        state.players[enemy].leaderArcana += n;
+        notifyNegativeStatus(state, player, null, enemy);
+      }
     },
 
     tickArcana: function (state, player) { tickArcana(state, player); },
@@ -2697,6 +2815,7 @@
           player: other(player), uid: null, defId: null,
           amount: n, total: side.leaderWound
         });
+        notifyNegativeStatus(state, player, null, other(player));
         return side.leaderWound;
       }
       const loc = findCard(state, targetUid);
@@ -2708,6 +2827,7 @@
         player: loc.player, uid: card.uid, defId: card.defId,
         amount: n, total: card.wound
       });
+      notifyNegativeStatus(state, player, card, loc.player);
       return card.wound;
     },
 

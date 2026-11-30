@@ -111,6 +111,7 @@ require('./cards-memoria.js');
 require('./cards-ipc.js');
 require('./cards-starhunter.js');
 require('./cards-neutral.js');
+require('./cards-dlc2.js');
 const AI = require('./ai.js');
 
 const win = {
@@ -350,14 +351,14 @@ async function main() {
       });
       return out;
     }
-    // 换到仙舟联盟：卡池 = 17 种职业牌 + 28 种中立牌（20 奇物 + 2 基础填充 + 6 张泰坦）
+    // 换到仙舟联盟：卡池 = 24 种职业牌（17 旧 + 7 卡包二）+ 38 种中立牌
     els.pickA.value = 'xianzhou';
     els.editDeckBtn.dispatch('click');
     let names = poolNames();
     const clsCount = Object.values(E.CARD_DEFS)
       .filter(function (d) { return d.faction === 'xianzhou' && !E.isToken(d); }).length;
-    assert(clsCount === 17, '仙舟职业牌正好 17 种');
-    assert(names.length === 17 + 28, '卡池 = 17 职业 + 28 中立（' + names.length + ' 种）');
+    assert(clsCount === 24, '仙舟职业牌正好 24 种');
+    assert(names.length === 24 + 38, '卡池 = 24 职业 + 38 中立（' + names.length + ' 种）');
     assert(names.indexOf('云吟术') >= 0, '卡池包含职业牌「云吟术」');
     assert(names.indexOf('征服的凯撒·刻律德菈') >= 0, '卡池包含泰坦「征服的凯撒·刻律德菈」');
     assert(names.indexOf('王棋') < 0, '衍生牌「王棋」不进卡池');
@@ -382,16 +383,16 @@ async function main() {
     assert(names.indexOf('遥远地平线的长音') >= 0, '列车卡池包含职业牌「遥远地平线的长音」');
     els.deckDone.dispatch('click');
 
-    // 每个职业正好 12 种旧职业牌 + 翁法罗斯英雄纪 5 张 = 17 种，衍生牌没有序号
+    // 每个职业：12 旧职业牌 + 翁法罗斯英雄纪 5 张 + 匹诺康尼 7 张 = 24 种
     ['scholar', 'star_train', 'memoria', 'ipc', 'starhunter'].forEach(function (f) {
       const cls = Object.values(E.CARD_DEFS).filter(function (d) {
         return d.faction === f && !E.isToken(d);
       });
-      assert(cls.length === 17, f + ' 职业牌正好 17 种（' + cls.length + '）');
+      assert(cls.length === 24, f + ' 职业牌正好 24 种（' + cls.length + '）');
     });
     assert(Object.values(E.CARD_DEFS).filter(function (d) {
       return d.faction === 'xianzhou' && !E.isToken(d);
-    }).length === 17, 'xianzhou 职业牌 17 种（含英雄纪 5 张泰坦）');
+    }).length === 24, 'xianzhou 职业牌 24 种（含英雄纪 5 张泰坦）');
     const toks = Object.values(E.CARD_DEFS).filter(E.isToken);
     assert(toks.length > 0 && toks.every(function (d) { return !d.no; }), '衍生牌（' + toks.length + ' 种）都没有序号');
 

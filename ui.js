@@ -77,7 +77,8 @@
     lifesteal: '噬血', ignoreGuard: '无视守护', untargetable: '不会被效果选中',
     effectProof: '效果免疫',
     damageReduce: '减伤', damageImmune: '伤害免疫',
-    poison: '死毒', research: '研究'
+    poison: '死毒', research: '研究',
+    unattackable: '无法被攻击', stagger: '震荡', strongStagger: '强烈震荡'
   };
 
   // 关键词解释：卡牌详情里按牌上实际拥有的关键词逐条展开，省得记规则
@@ -92,7 +93,8 @@
     damageReduce: '减伤：受到的伤害减少',
     damageImmune: '伤害免疫：不会受到任何伤害，但依旧会被效果破坏',
     poison: '死毒：影之诗的「必杀」——交战后无论是否击杀，都效果破坏交战角色（效果免疫可挡）',
-    research: '研究：使用法术时，手牌中所有研究卡各 +1 研究进度'
+    research: '研究：使用法术时，手牌中所有研究卡各 +1 研究进度',
+    unattackable: '无法被攻击：不能成为攻击目标，但仍会被效果选中'
   };
 
   // 「美学底本」这类挂在角色身上的常驻效果，卡面上没有第二份文案，
@@ -106,7 +108,9 @@
     burn: { name: '灼烧', text: '回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
     wound: { name: '裂伤', text: '回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
     arcana: { name: '奥迹', text: '回合开始时每层对附着者造成 1 点伤害，随后层数减半（向下取整，至少减少 1 层）。' },
-    weakness: { name: '弱点修改', text: '受到的伤害 +1，持续若干回合。' }
+    weakness: { name: '弱点修改', text: '受到的伤害 +1，持续若干回合。' },
+    stagger: { name: '震荡', text: '叠加到 2 层时消耗 2 层，使目标进入「强烈震荡」：持续一回合无法攻击，且效果无效。' },
+    strongStagger: { name: '强烈震荡', text: '持续一回合无法攻击，且效果无效；在该角色回合结束时解除。' }
   };
 
   // 首页「术语 / 规则」目录。关键词与阵营能力直接复用卡面提示和 FACTIONS，
@@ -1020,6 +1024,18 @@
       badges += '<span class="badge arcana" title="' + escapeHtml(STATUS_TIP.arcana.text) +
         '">奥迹' + card.arcana + '</span>';
     }
+    if (card.stagger > 0) {
+      badges += '<span class="badge stagger" title="' + escapeHtml(STATUS_TIP.stagger.text) +
+        '">震荡' + card.stagger + '</span>';
+    }
+    if (card.strongStagger > 0) {
+      badges += '<span class="badge strongstagger" title="' + escapeHtml(STATUS_TIP.strongStagger.text) +
+        '">强烈震荡</span>';
+    }
+    if (card.unattackable) {
+      badges += '<span class="badge unattackable" title="' +
+        escapeHtml(KEYWORD_TIP.unattackable) + '">无法被攻击</span>';
+    }
     if (card.evolved) badges += '<span class="badge evolved">进阶</span>';
     // 外观类常驻效果（鉴知的美学底本）：不标出来玩家根本不知道这角色身上挂着东西
     if (card.aesthetics) badges += '<span class="badge aesthetics">美学底本</span>';
@@ -1201,6 +1217,7 @@
         notes.push('<b>' + st.name + '</b> · ' + escapeHtml(st.text));
       }
     });
+    if (card.unattackable) notes.push('<b>无法被攻击</b> · ' + escapeHtml(KEYWORD_TIP.unattackable));
     if (card.aesthetics) notes.push('<b>美学底本</b> · ' + escapeHtml(AESTHETICS_TIP));
     if (def.type === 'follower' && !card.evolved) {
       notes.push('进阶后：攻击 ' + card.attack + ' → <b>' + (card.attack + 1) +
@@ -1289,6 +1306,14 @@
     if (side.weaknessTurns > 0) {
       res += '<span class="res weakness" title="' + escapeHtml(STATUS_TIP.weakness.text) +
         '">弱点修改 <b>' + side.weaknessTurns + '</b></span>';
+    }
+    if (side.leaderStagger > 0) {
+      res += '<span class="res stagger" title="' + escapeHtml(STATUS_TIP.stagger.text) +
+        '">震荡 <b>' + side.leaderStagger + '</b></span>';
+    }
+    if (side.leaderStrongStagger > 0) {
+      res += '<span class="res strongstagger" title="' + escapeHtml(STATUS_TIP.strongStagger.text) +
+        '">强烈震荡</span>';
     }
     $(p + 'Res').innerHTML = res;
 
@@ -1558,6 +1583,9 @@
     // 外观类常驻效果紧跟卡面效果：手机横屏浮窗要滚动，放后面等于玩家看不到
     if (card.aesthetics) {
       html += '<div class="fp-note aes">' + escapeHtml(AESTHETICS_TIP) + '</div>';
+    }
+    if (card.unattackable) {
+      html += '<div class="fp-note"><b>无法被攻击</b> · ' + escapeHtml(KEYWORD_TIP.unattackable) + '</div>';
     }
 
     // 状态效果：文本里提到、或这张牌当前挂着层数，都在这里展开

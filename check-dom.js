@@ -47,7 +47,10 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 ['奥迹标签样式', /\.badge\.arcana\s*\{/],
 ['牌手灼烧样式', /\.res\.burn\s*\{/],
 ['牌手奥迹样式', /\.res\.arcana\s*\{/],
-['弱点修改样式', /\.res\.weakness\s*\{/]].forEach(([name, re]) => {
+['弱点修改样式', /\.res\.weakness\s*\{/],
+['震荡标签样式', /\.badge\.stagger\s*\{/],
+['强烈震荡样式', /\.res\.strongstagger\s*\{/],
+['无法被攻击标签样式', /\.badge\.unattackable\s*\{/]].forEach(([name, re]) => {
   console.log(name + ' 样式:', re.test(html) ? '有' : '缺失');
 });
 

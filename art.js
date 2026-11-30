@@ -40,6 +40,10 @@ window.CARD_ART = {
   'firefly': 'art/firefly.png',
   'numby': 'art/numby.png',
 
+  // 卡包二：沿用已有官方头像的卡
+  'p2_aventurine': 'art/aventurine.png',
+  'p2_ruan_mei_reward': 'art/ruan_mei.png',
+
   // DLC1 / 衍生牌：由 gen-card-art-png.js 用现有官方头像 PNG 合成的位图卡图
   'jiaqiu': 'art/jiaqiu.png',
   'moye': 'art/moye.png',
