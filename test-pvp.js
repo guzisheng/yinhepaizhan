@@ -124,6 +124,53 @@ function log(msg) { console.log('  ok - ' + msg); }
   PvP.uninstallHooks();
   log('动作钩子：出牌后自动上传新状态');
 
+  // 房主页面关掉/掉线时，只有客人在线也必须能把对局开起来。
+  const host2 = await PvP.createRoom({ deck: deck, faction: 'scholar', name: '房主2' });
+  localStorage.removeItem('hsr_pvp_' + host2.code);
+  const guest2 = await PvP.joinRoom(host2.code, { deck: deck, faction: 'ipc', name: '客人2' });
+  assert(guest2.seat === 1, '第二个房间加入者坐 1 号位');
+  const states2 = [];
+  const errors2 = [];
+  const stop2 = PvP.watch(host2.code, {
+    onState: s => states2.push(s),
+    onError: e => errors2.push(e)
+  });
+  await new Promise(r => setTimeout(r, 1500));
+  stop2();
+  assert(errors2.length === 0, '客人独立开局期间没有同步错误');
+  assert(states2.length >= 1, '房主不在线时客人也能自动开局');
+  assert(states2[0].players[0].faction === 'scholar' &&
+         states2[0].players[1].faction === 'ipc', '客人开局时双方阵营正确');
+  room = await PvP.getRoom(host2.code);
+  assert(room.status === 'playing' && room.state && room.state.players, '客人开局的房间落在 playing');
+  log('客人独立开局：房主不轮询也能从 ready 推进到 playing');
+
+  // starting 是抢锁状态：别人正在建局时不要重复建；锁超时后才能接管。
+  const host3 = await PvP.createRoom({ deck: deck, faction: 'scholar', name: '房主3' });
+  localStorage.removeItem('hsr_pvp_' + host3.code);
+  await PvP.joinRoom(host3.code, { deck: deck, faction: 'ipc', name: '客人3' });
+  let r3 = await PvP.getRoom(host3.code);
+  await db.from('pvp_rooms').update({
+    status: 'starting', starting_at: Date.now(), version: (r3.version || 0) + 1
+  }).eq('code', host3.code).select();
+  const states3 = [];
+  const stop3a = PvP.watch(host3.code, { onState: s => states3.push(s) });
+  await new Promise(r => setTimeout(r, 1500));
+  stop3a();
+  assert(states3.length === 0, '对方刚抢到 starting 锁时不重复建局');
+  log('开局互斥：starting 锁有效期内不会重复建局');
+
+  r3 = await PvP.getRoom(host3.code);
+  assert(r3.status === 'starting' && !r3.state.players, '超时前房间仍停在 starting');
+  await db.from('pvp_rooms').update({
+    starting_at: Date.now() - 30000
+  }).eq('code', host3.code).select();
+  const stop3b = PvP.watch(host3.code, { onState: s => states3.push(s) });
+  await new Promise(r => setTimeout(r, 1500));
+  stop3b();
+  assert(states3.length >= 1, 'starting 锁超时后另一方能接管开局');
+  log('开局接力：starting 锁超时后客人接管并建局');
+
   console.log('PvP 同步测试全部通过');
 })().catch(function (err) {
   console.error('FAIL:', err && err.stack ? err.stack : err);

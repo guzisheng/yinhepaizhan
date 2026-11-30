@@ -16,6 +16,8 @@
     publishableKey: 'wbpk_0n3MYYImoHuWzc816d5ann_GgcGU6RU05PzT77QwZFZ3otgNzPWCUyp'
   };
   const TABLE = 'pvp_rooms';
+  // 抢到开局权后超过这个时间还没写出对局状态，就认为抢锁的一方掉线，允许接管。
+  const START_CLAIM_TTL = 6000;
 
   let cloud = null;
   try {
@@ -176,10 +178,27 @@
   }
 
   async function autoStartIfNeeded(room) {
-    if (session.seat !== 0 || room.status !== 'ready') return false;
+    if (room.status !== 'ready' && room.status !== 'starting') return false;
     if (room.state && room.state.players) return false;
-    const host = room.host_setup || session.setup;
-    const guest = room.guest_setup;
+    const fresh = await getRoom(room.code);
+    if (!fresh || (fresh.state && fresh.state.players)) return false;
+    if (fresh.status !== 'ready' && fresh.status !== 'starting') return false;
+
+    // 双方都能抢开局权，不再依赖房主在线。抢锁用 version 做乐观锁：
+    // 只有一个人能把 ready -> starting，同时推进 version，避免两个人各建一份对局。
+    if (fresh.status === 'starting') {
+      const age = Date.now() - Number(fresh.starting_at || 0);
+      if (age >= 0 && age < START_CLAIM_TTL) return false; // 对方正在建局，等它写完
+    }
+    const claim = {
+      status: 'starting',
+      starting_at: Date.now(),
+      version: (fresh.version || 0) + 1
+    };
+    if (!(await updateRoom(room.code, claim, fresh.version))) return false;
+
+    const host = fresh.host_setup || session.setup;
+    const guest = fresh.guest_setup;
     if (!host || !guest) return false;
 
     const deckA = setupDeck(host);
@@ -199,7 +218,7 @@
     state.active = Math.random() < 0.5 ? 0 : 1;
     state.firstPlayer = state.active;
     E.beginGame(state, { shuffle: false });
-    await commitState(session.code, state, { status: 'playing' });
+    await commitState(room.code, state, { status: 'playing', starting_at: null });
     return true;
   }
 
@@ -249,7 +268,8 @@
         session.status = room.status;
         if (handlers.onStatus) handlers.onStatus(room);
 
-        if (room.status === 'ready' && room.state && !room.state.players) {
+        if ((room.status === 'ready' || room.status === 'starting') &&
+            room.state && !room.state.players) {
           const started = await autoStartIfNeeded(room);
           if (started && handlers.onState) {
             const fresh = await getRoom(code);

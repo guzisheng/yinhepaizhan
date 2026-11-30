@@ -3576,6 +3576,7 @@
       onStatus: function (r) {
         if (r.status === 'waiting') pvpStatus('房间 ' + room.code + ' · 等待朋友加入');
         else if (r.status === 'ready') pvpStatus('房间 ' + room.code + ' · 对手已加入，正在开局');
+        else if (r.status === 'starting') pvpStatus('房间 ' + room.code + ' · 双方已加入，正在开局…');
         else if (r.status === 'playing') pvpStatus('房间 ' + room.code + ' · 联机对战中');
       },
       onState: function (remote) {

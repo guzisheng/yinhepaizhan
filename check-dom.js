@@ -83,8 +83,13 @@ const engineJs = fs.readFileSync('engine.js', 'utf8');
 [['引擎状态绑定导出', /bindState: bindState/],
  ['云端客户端初始化', /WorkBuddyCloud\.createWorkBuddyCloud\(/],
  ['房间表读取', /from\(TABLE\)\.select/],
- ['全状态上传', /JSON\.parse\(JSON\.stringify\(state\)\)/]].forEach(([name, re]) => {
-  console.log(name + ':', re.test(engineJs) || re.test(pvpJs) ? '有' : '缺失');
+ ['全状态上传', /JSON\.parse\(JSON\.stringify\(state\)\)/],
+ ['双方都能抢开局', /room\.status === 'ready' \|\| room\.status === 'starting'/],
+ ['开局锁带时间戳', /starting_at: Date\.now\(\)/],
+ ['开局锁推进版本', /version: \(fresh\.version \|\| 0\) \+ 1/],
+ ['开局锁超时接管', /START_CLAIM_TTL/],
+ ['starting 状态文案', /r\.status === 'starting'/]].forEach(([name, re]) => {
+  console.log(name + ':', re.test(engineJs) || re.test(ui) || re.test(pvpJs) ? '有' : '缺失');
 });
 
 // 手机端布局：左侧可折叠日志、双方资源归属、两格进阶指示器
