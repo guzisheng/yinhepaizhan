@@ -1,6 +1,6 @@
 const E = require('./engine.js');
 ['cards', 'cards-train', 'cards-xianzhou', 'cards-memoria', 'cards-ipc',
-  'cards-starhunter', 'cards-neutral', 'cards-dlc2']
+  'cards-starhunter', 'cards-neutral', 'cards-dlc1', 'cards-dlc2']
   .forEach(f => require('./' + f));
 
 function makeGame() {
@@ -156,18 +156,38 @@ console.log('测试 9：乱破进阶赋予巡海游侠自动进阶');
     '打出后立刻自动进阶');
 }
 
-console.log('测试 10：黄泉允许其他职业持续伤害牌最多 4 张');
+console.log('测试 10：黄泉只限制「玩家阵营以外」的持续伤害牌，最多 4 张');
 {
   const fillers = Object.values(E.CARD_DEFS).filter(function (d) {
     return d.faction === 'neutral' && !E.isToken(d) && d.id.indexOf('p2_') !== 0;
   }).slice(0, 12).map(function (d) { return d.id; });
-  const four = [];
-  for (let i = 0; i < 35; i++) four.push(fillers[i % fillers.length]);
-  four.push('p2_acheron', 'p2_guiwaifen', 'p2_wangguiren', 'char_titan_heserion', 'black_swan');
-  assert(E.validateDeck(four).ok, '4 张持续伤害牌合法');
-  const five = four.concat(['p2_guiwaifen']);
-  five.splice(five.indexOf(fillers[0]), 1);
-  assert(!E.validateDeck(five).ok, '第 5 张持续伤害牌被拒绝');
+  function deckWith(extra) {
+    const ids = [];
+    for (let i = 0; i < 39 - extra.length; i++) ids.push(fillers[i % fillers.length]);
+    ids.push('p2_acheron');
+    extra.forEach(function (id) { ids.push(id); });
+    return ids;
+  }
+
+  assert(E.isDotCard(E.CARD_DEFS.p2_huohuo) && E.isDotCard(E.CARD_DEFS.p2_prison),
+    '召唤物施加灼烧 / 震荡的牌也标为持续伤害牌');
+  assert(!E.isDotCard(E.CARD_DEFS.p2_aventurine), '死毒是词条，不算持续伤害牌');
+
+  const scholarFour = ['p2_guiwaifen', 'p2_wangguiren', 'char_titan_heserion', 'black_swan'];
+  assert(E.validateDeck(deckWith(scholarFour), 'scholar').ok,
+    '学者带黄泉时，4 张跨阵营持续伤害牌合法');
+  assert(!E.validateDeck(deckWith(scholarFour.concat(['firefly'])), 'scholar').ok,
+    '学者带黄泉时，第 5 张跨阵营持续伤害牌被拒绝');
+
+  // 仙舟玩家：本职业的持续伤害牌不占这 4 张额度
+  const xzOwn = ['p2_guiwaifen', 'p2_wangguiren', 'char_titan_heserion',
+    'p2_prison', 'p2_huohuo', 'p2_golden_alley', 'jiaqiu'];
+  const xzCross4 = ['black_swan', 'black_swan', 'firefly', 'kafka'];
+  assert(E.validateDeck(deckWith(xzOwn.concat(xzCross4)), 'xianzhou').ok,
+    '仙舟玩家：7 张本职业持续伤害牌 + 4 张跨阵营牌合法');
+  const xzCross5 = ['black_swan', 'black_swan', 'black_swan', 'firefly', 'kafka'];
+  assert(!E.validateDeck(deckWith(xzOwn.concat(xzCross5)), 'xianzhou').ok,
+    '仙舟玩家：第 5 张跨阵营持续伤害牌被拒绝');
 }
 
 console.log('全部通过');

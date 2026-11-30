@@ -394,7 +394,7 @@
     // 仙舟联盟
     // =======================================================================
     {
-      id: 'p2_wangguiren', name: '忘归的游人·忘归人', faction: 'xianzhou', type: 'follower', cost: 6,
+      id: 'p2_wangguiren', name: '忘归的游人·忘归人', faction: 'xianzhou', type: 'follower', cost: 6, dot: true,
       attack: 3, health: 5, keywords: ['poison'],
       text: '死毒。打出效果：为所有敌人附加1层灼烧，协作+2，随后若协作不少于10则自动进阶。进阶时：为所有敌人附加1层灼烧，使手牌中原始费用最高的角色+1/+1。',
       onEnterFromHand: function (s, p, card) {
@@ -412,7 +412,7 @@
       }
     },
     {
-      id: 'p2_guiwaifen', name: '街头艺人·桂乃芬', faction: 'xianzhou', type: 'follower', cost: 2,
+      id: 'p2_guiwaifen', name: '街头艺人·桂乃芬', faction: 'xianzhou', type: 'follower', cost: 2, dot: true,
       attack: 1, health: 2, traits: ['捉鬼小队'], keywords: ['rush'],
       text: '捉鬼小队 突袭。入场效果：对所有敌人施加1层灼烧，随后若协作不低于12，自动进阶。进阶时：使所有敌人结算一次灼烧。',
       onEnter: function (s, p, card) {
@@ -471,7 +471,7 @@
       attack: 1, health: 1, keywords: ['guard'], text: '召唤物 守护。'
     },
     {
-      id: 'p2_huohuo', name: '十王判官·藿藿', faction: 'xianzhou', type: 'follower', cost: 4,
+      id: 'p2_huohuo', name: '十王判官·藿藿', faction: 'xianzhou', type: 'follower', cost: 4, dot: true,
       attack: 2, health: 2, traits: ['捉鬼小队'],
       text: '捉鬼小队。打出效果：召唤「尾巴大爷」并回复牌手4点血量，随后若协作不低于15，则自动进阶。进阶时：使场上所有角色+1/+1。',
       onEnterFromHand: function (s, p, card) {
@@ -504,7 +504,7 @@
       }
     },
     {
-      id: 'p2_prison', name: '幽囚狱', faction: 'xianzhou', type: 'amulet', cost: 4, duration: 3,
+      id: 'p2_prison', name: '幽囚狱', faction: 'xianzhou', type: 'amulet', cost: 4, duration: 3, dot: true,
       text: '持续三回合。回合开始时召唤一个「幽囚狱武弁」。退场效果：召唤一个金人勾魂使。',
       onTurnStart: function (s, p) { FX.summon(s, p, 'p2_prison_guard', 1); },
       onLeave: function (s, p) { FX.summon(s, p, 'p2_emissary', 1); }
@@ -530,7 +530,7 @@
       }
     },
     {
-      id: 'p2_golden_alley', name: '金人巷', faction: 'xianzhou', type: 'amulet', cost: 5, duration: 3,
+      id: 'p2_golden_alley', name: '金人巷', faction: 'xianzhou', type: 'amulet', cost: 5, duration: 3, dot: true,
       text: '持续三回合。回合开始时抽取一张角色牌并回复2血量。入场效果：召唤一个金人勾魂使。',
       onTurnStart: function (s, p) {
         FX.drawFromDeckWhere(s, p, function (d) { return d.type === 'follower'; }, 1, 'p2_golden_alley');

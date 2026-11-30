@@ -37,7 +37,7 @@
     // 2. 恶魔猎手·卡芙卡 + 言灵
     // -------------------------------------------------------------------------
     {
-      id: 'kafka', name: '恶魔猎手·卡芙卡', faction: 'starhunter', type: 'follower', cost: 3,
+      id: 'kafka', name: '恶魔猎手·卡芙卡', faction: 'starhunter', type: 'follower', cost: 3, dot: true,
       attack: 2, health: 2, traits: ['星核猎手'], hunter: true, keywords: ['storm', 'lifesteal'],
       text: '极速。噬血。被翻开时：将一张「言灵」加入手牌。打出效果：将一张「言灵」加入手牌。进阶效果：使手牌中的一张言灵费用-1，随后对一个敌方角色或牌手造成2点伤害并附加一层触电。',
       onReveal: function (s, p) { FX.addToHand(s, p, 'spirit_words', 1); },
@@ -349,7 +349,7 @@
     // 11. 向火飞萤·流萤
     // -------------------------------------------------------------------------
     {
-      id: 'firefly', name: '向火飞萤·流萤', faction: 'starhunter', type: 'follower', cost: 5,
+      id: 'firefly', name: '向火飞萤·流萤', faction: 'starhunter', type: 'follower', cost: 5, dot: true,
       attack: 2, health: 5, traits: ['星核猎手'], hunter: true, keywords: ['rush', 'guard'],
       text: '突袭。守护。攻击击杀角色后可额外攻击1次。被翻开时：对随机一个敌方角色造成2点伤害并附加1层灼烧。打出效果：对所有敌方角色附加两层灼烧。回合结束时：将本牌的血量恢复至上限。',
       onReveal: function (s, p) {

@@ -50,7 +50,9 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 ['弱点修改样式', /\.res\.weakness\s*\{/],
 ['震荡标签样式', /\.badge\.stagger\s*\{/],
 ['强烈震荡样式', /\.res\.strongstagger\s*\{/],
-['无法被攻击标签样式', /\.badge\.unattackable\s*\{/]].forEach(([name, re]) => {
+['无法被攻击标签样式', /\.badge\.unattackable\s*\{/],
+['黄泉额外构筑栏', /\.extrapool\s*\{/],
+['额外构筑栏标题', /\.extratitle\s*\{/]].forEach(([name, re]) => {
   console.log(name + ' 样式:', re.test(html) ? '有' : '缺失');
 });
 
@@ -123,6 +125,11 @@ for (const key of Object.keys(manifest)) {
 }
 // 新卡一律使用 PNG 位图，art.js 不允许再引用 SVG
 if (/art\/[^'\s]+\.svg/.test(artJs)) artProblems.push('art.js 仍在引用 SVG 卡图');
+// 卡包二里能用本地已有角色图的卡都要登记
+['p2_aventurine', 'p2_ruan_mei_reward', 'p2_string_sound',
+  'p2_mending_moment', 'p2_jade_price'].forEach(function (key) {
+  if (artJs.indexOf("'" + key + "'") < 0) artProblems.push(key + ' 未映射卡图');
+});
 // 账账已从托帕&账账组合图中独立抠出，不能再与托帕同图
 function md5(file) {
   return crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex');

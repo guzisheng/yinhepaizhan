@@ -323,6 +323,10 @@
       if (def.faction === faction.faction || def.faction === 'neutral') push(id);
     });
     defaultDeckOf(faction).forEach(push);
+    return sortPoolIds(ids);
+  }
+
+  function sortPoolIds(ids) {
     ids.sort(function (a, b) {
       const da = E.CARD_DEFS[a];
       const db = E.CARD_DEFS[b];
@@ -333,18 +337,44 @@
     return ids;
   }
 
+  // 黄泉额外构筑栏：玩家阵营以外的持续伤害牌。中立牌不计，本职业牌也不计。
+  function extraDotPoolOf(faction) {
+    const ids = [];
+    const seenName = {};
+    Object.keys(E.CARD_DEFS).forEach(function (id) {
+      const def = E.CARD_DEFS[id];
+      if (E.isToken(def)) return;
+      if (!def.faction || def.faction === 'neutral') return;
+      if (def.faction === faction.faction) return;
+      if (!E.isDotCard(def)) return;
+      const key = def.name + '|' + def.type;
+      if (seenName[key]) return;
+      seenName[key] = true;
+      ids.push(id);
+    });
+    return sortPoolIds(ids);
+  }
+
+  function foreignDotCount(ids, faction) {
+    return ids.filter(function (id) {
+      const def = E.CARD_DEFS[id];
+      return def && !E.isToken(def) && def.faction && def.faction !== 'neutral' &&
+        def.faction !== faction.faction && E.isDotCard(def);
+    }).length;
+  }
+
   // 本次会话内已确认保存的牌组。localStorage 被浏览器禁用（隐私模式 / 站点数据被拦）
   // 时写在内存里，至少这一局用得上，而不是让玩家看到「组好的牌组又变回默认」。
   const deckMemory = Object.create(null);
 
   function readSavedDeck(faction) {
     const key = faction.key;
-    if (deckMemory[key] && E.validateDeck(deckMemory[key]).ok) return deckMemory[key].slice();
+    if (deckMemory[key] && E.validateDeck(deckMemory[key], faction.faction).ok) return deckMemory[key].slice();
     try {
       const raw = window.localStorage && window.localStorage.getItem(DECK_LS_PREFIX + key);
       if (raw) {
         const ids = JSON.parse(raw);
-        if (Array.isArray(ids) && E.validateDeck(ids).ok) return ids;
+        if (Array.isArray(ids) && E.validateDeck(ids, faction.faction).ok) return ids;
       }
     } catch (e) { /* 存储不可用或数据损坏，用默认牌组 */ }
     return defaultDeckOf(faction);
@@ -357,7 +387,7 @@
    * 过去这里失败也不报错，玩家只会看到「组好的牌组没保存」。
    */
   function writeSavedDeck(faction, ids) {
-    const v = E.validateDeck(ids);
+    const v = E.validateDeck(ids, faction.faction);
     if (!v.ok) return { ok: false, stored: false, problems: v.problems };
     deckMemory[faction.key] = ids.slice();
     try {
@@ -394,7 +424,7 @@
   function updateDeckSummary() {
     const faction = factionByKey($('pickA').value);
     const ids = readSavedDeck(faction);
-    const v = E.validateDeck(ids);
+    const v = E.validateDeck(ids, faction.faction);
     const kinds = Object.keys(deckCounts(ids)).length;
     $('deckSummary').textContent = v.size + ' 张 · ' + kinds + ' 种' + (v.ok ? '' : ' ⚠ 不合法');
     $('deckSummary').style.color = v.ok ? '' : '#ffb7ac';
@@ -639,13 +669,13 @@
     const same = deckPreviewId === id && box.children.length > 0;
     deckPreviewId = id;
     // 卡池里高亮当前选中的那一行；点击选定而不是鼠标悬停
-    const grid = $('poolGrid');
-    if (grid) {
+    [$('poolGrid'), $('extraPoolGrid')].forEach(function (grid) {
+      if (!grid) return;
       Array.prototype.forEach.call(grid.children, function (it) {
         const itsId = it._deckId || (it.dataset && it.dataset.id);
         it.classList.toggle('selected', itsId === id);
       });
-    }
+    });
     if (same) return;
     box.innerHTML = '';
     box.appendChild(cardEl(E.makeCard(id), { cost: def.cost, info: false }));
@@ -698,7 +728,7 @@
   function closeDeckEditor(save) {
     if (!deckEdit) return;
     if (save) {
-      const v = E.validateDeck(deckEdit.ids);
+      const v = E.validateDeck(deckEdit.ids, deckEdit.faction.faction);
       if (!v.ok) {
         // 差张是最常见的失败原因，直接把「还差几张」写在按钮旁边，不再只发一个远处的 toast
         let msg = v.problems[0] || '牌组不合法';
@@ -743,32 +773,10 @@
     return b;
   }
 
-  function renderDeckEditor() {
-    if (!deckEdit) return;
-    const counts = deckCounts(deckEdit.ids);
-    const total = deckEdit.ids.length;
-
-    const counter = $('deckCount');
-    counter.textContent = total + ' / ' + DECK_SIZE;
-    // 不足 40 张也标色（琥珀），否则玩家看不出「完成」为什么点不动
-    counter.className = 'deckcount' + (total === DECK_SIZE ? ' ok' : (total > DECK_SIZE ? ' over' : ' under'));
-    counter.title = total === DECK_SIZE ? '正好 40 张'
-      : (total < DECK_SIZE ? '还差 ' + (DECK_SIZE - total) + ' 张' : '多了 ' + (total - DECK_SIZE) + ' 张');
-    if (total === DECK_SIZE) deckError(null);   // 补齐后自动收起错误提示
-    // 提示随张数变化：满 40 张时「+」全部禁用，不说清楚会让人以为坏了
-    const hint = $('deckHint');
-    if (hint) {
-      hint.innerHTML = total === DECK_SIZE
-        ? '已满 <b>40</b> 张。想加别的牌，先点「<b>−</b>」减掉一张腾位置；点右下角「<b>保存并关闭</b>」保存。'
-        : (total < DECK_SIZE
-          ? '还要再选 <b>' + (DECK_SIZE - total) + '</b> 张才能保存（同名最多 <b>3</b> 张，可编入中立牌）。'
-          : '超出 <b>' + (total - DECK_SIZE) + '</b> 张，请先减到 <b>40</b> 张。');
-    }
-
-    const grid = $('poolGrid');
+  function renderPoolItems(grid, ids, counts, total, ctx) {
+    if (!grid) return;
     grid.innerHTML = '';
-
-    poolOf(deckEdit.faction).forEach(function (id) {
+    ids.forEach(function (id) {
       const def = E.CARD_DEFS[id];
       if (!def) return;
       const owned = counts[id] || 0;
@@ -816,7 +824,8 @@
       num.className = 'pnum';
       num.textContent = String(owned);
       stepper.appendChild(num);
-      stepper.appendChild(stepperBtn('+', owned >= MAX_COPIES || total >= DECK_SIZE, function () {
+      const limitHit = ctx && typeof ctx.blockPlus === 'function' && ctx.blockPlus();
+      stepper.appendChild(stepperBtn('+', owned >= MAX_COPIES || total >= DECK_SIZE || limitHit, function () {
         deckEdit.ids.push(id);
         renderDeckEditor();
       }));
@@ -824,6 +833,52 @@
 
       grid.appendChild(item);
     });
+  }
+
+  function renderDeckEditor() {
+    if (!deckEdit) return;
+    const counts = deckCounts(deckEdit.ids);
+    const total = deckEdit.ids.length;
+    const hasAcheron = deckEdit.ids.indexOf('p2_acheron') >= 0;
+    const dotCount = foreignDotCount(deckEdit.ids, deckEdit.faction);
+
+    const counter = $('deckCount');
+    counter.textContent = total + ' / ' + DECK_SIZE;
+    // 不足 40 张也标色（琥珀），否则玩家看不出「完成」为什么点不动
+    counter.className = 'deckcount' + (total === DECK_SIZE ? ' ok' : (total > DECK_SIZE ? ' over' : ' under'));
+    counter.title = total === DECK_SIZE ? '正好 40 张'
+      : (total < DECK_SIZE ? '还差 ' + (DECK_SIZE - total) + ' 张' : '多了 ' + (total - DECK_SIZE) + ' 张');
+    if (total === DECK_SIZE) deckError(null);   // 补齐后自动收起错误提示
+    // 提示随张数变化：满 40 张时「+」全部禁用，不说清楚会让人以为坏了
+    const hint = $('deckHint');
+    if (hint) {
+      const base = total === DECK_SIZE
+        ? '已满 <b>40</b> 张。想加别的牌，先点「<b>−</b>」减掉一张腾位置；点右下角「<b>保存并关闭</b>」保存。'
+        : (total < DECK_SIZE
+          ? '还要再选 <b>' + (DECK_SIZE - total) + '</b> 张才能保存（同名最多 <b>3</b> 张，可编入中立牌）。'
+          : '超出 <b>' + (total - DECK_SIZE) + '</b> 张，请先减到 <b>40</b> 张。');
+      hint.innerHTML = base + (hasAcheron
+        ? '携带黄泉时，<b>玩家阵营以外</b>的持续伤害牌最多 <b>4</b> 张（当前 ' + dotCount + ' / 4）。'
+        : '');
+    }
+
+    renderPoolItems($('poolGrid'), poolOf(deckEdit.faction), counts, total, null);
+
+    // 黄泉在牌组里 → 多出一栏，列出其他职业的持续伤害牌；
+    // 黄泉被移除但这类牌还在 → 保留这栏，让玩家能自己减掉，不让牌变成「看不见的牌」。
+    const section = $('extraPoolSection');
+    if (section) section.classList.toggle('hidden', !hasAcheron && dotCount === 0);
+    if (hasAcheron || dotCount > 0) {
+      const title = $('extraPoolTitle');
+      if (title) {
+        title.textContent = hasAcheron
+          ? '黄泉额外构筑 · 其他职业持续伤害牌（' + dotCount + ' / 4）'
+          : '跨阵营持续伤害牌（' + dotCount + ' 张 · 未携带黄泉，可减掉）';
+      }
+      renderPoolItems($('extraPoolGrid'), extraDotPoolOf(deckEdit.faction), counts, total, {
+        blockPlus: function () { return !hasAcheron || dotCount >= 4; }
+      });
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -3673,7 +3728,8 @@
             }
             rep.push('撤一张后=' + deckEdit.ids.length);
           }
-          const v = E.validateDeck(deckEdit ? deckEdit.ids : []);
+          const v = E.validateDeck(deckEdit ? deckEdit.ids : [],
+            deckEdit ? deckEdit.faction.faction : (typeof fac !== 'undefined' && fac ? fac.faction : undefined));
           if (!v.ok) rep.push('校验失败=' + v.problems.join('；'));
           const expected = deckEdit ? deckEdit.ids.slice().sort().join(',') : '';
           $('deckDone').click();

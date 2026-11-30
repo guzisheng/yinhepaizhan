@@ -515,7 +515,83 @@ async function main() {
     els.pickA.dispatch('change');
   }
 
-  console.log('测试 0e：开局界面的阵营能力介绍');
+  console.log('测试 0e：黄泉额外构筑栏只列玩家阵营以外的持续伤害牌');
+  {
+    function itemIn(grid, name) {
+      return grid.children.filter(function (it) {
+        let hit = false;
+        it.walk(function (el) { if (el.textContent === name) hit = true; });
+        return hit;
+      })[0];
+    }
+    function stepperIn(grid, name, kind) {
+      const item = itemIn(grid, name);
+      const box = item.children.filter(function (c) { return c._classes.has('pstepper'); })[0];
+      return box.children.filter(function (c) { return c._classes.has(kind); })[0];
+    }
+    function extraNames() {
+      const out = [];
+      els.extraPoolGrid.children.forEach(function (it) {
+        const info = it.children.filter(function (c) { return c._classes.has('pinfo'); })[0];
+        if (info && info.children[0]) out.push(info.children[0].textContent);
+      });
+      return out;
+    }
+    const MIRROR = '天才的分身·黑塔';
+    const ACHERON = '虚无的自灭·黄泉';
+    const SWAN = '优雅之忆·黑天鹅';
+
+    // 未带黄泉时不出现额外栏
+    els.pickA.value = 'scholar';
+    els.editDeckBtn.dispatch('click');
+    assert(els.extraPoolSection._classes.has('hidden'), '默认牌组未带黄泉，额外栏隐藏');
+
+    // 腾一个位置带黄泉
+    stepperIn(els.poolGrid, MIRROR, 'minus').dispatch('click');
+    stepperIn(els.poolGrid, ACHERON, 'plus').dispatch('click');
+    assert(!els.extraPoolSection._classes.has('hidden'), '把黄泉加入牌组后出现额外栏');
+    assert(/0 \/ 4/.test(els.extraPoolTitle.textContent), '标题写明 0 / 4');
+
+    const names = extraNames();
+    assert(names.indexOf(SWAN) >= 0, '额外栏列出其他职业持续伤害牌「黑天鹅」');
+    assert(names.indexOf('向火飞萤·流萤') >= 0, '额外栏列出星核猎手的「流萤」');
+    assert(names.indexOf('街头艺人·桂乃芬') >= 0, '额外栏列出仙舟的「桂乃芬」');
+    assert(names.indexOf('云吟术') < 0, '额外栏不混入普通职业牌');
+    assert(names.indexOf(ACHERON) < 0, '额外栏不混入中立牌');
+
+    // 从额外栏勾选一张：能保存，重开后仍显示计数
+    stepperIn(els.poolGrid, MIRROR, 'minus').dispatch('click');
+    stepperIn(els.extraPoolGrid, SWAN, 'plus').dispatch('click');
+    assert(els.deckCount.textContent === '40 / 40', '额外栏卡牌计入 40 张');
+    assert(/1 \/ 4/.test(els.extraPoolTitle.textContent), '标题更新为 1 / 4');
+    els.deckDone.dispatch('click');
+    assert(els.deckOverlay._classes.has('hidden'), '额外栏卡牌可以随牌组一起保存');
+    const saved = JSON.parse(win.localStorage.getItem('cosmic_deck_v1_scholar'));
+    assert(saved.indexOf('p2_acheron') >= 0 && saved.indexOf('black_swan') >= 0,
+      '黄泉与额外栏卡牌都写进牌组');
+
+    els.editDeckBtn.dispatch('click');
+    assert(!els.extraPoolSection._classes.has('hidden') && /1 \/ 4/.test(els.extraPoolTitle.textContent),
+      '重开编辑器仍显示额外栏和已选数量');
+    els.deckReset.dispatch('click');
+    els.deckDone.dispatch('click');
+
+    // 换到仙舟：本职业的持续伤害牌不进额外栏，其他职业照常显示
+    els.pickA.value = 'xianzhou';
+    els.editDeckBtn.dispatch('click');
+    stepperIn(els.poolGrid, '云吟术', 'minus').dispatch('click');
+    stepperIn(els.poolGrid, ACHERON, 'plus').dispatch('click');
+    assert(!els.extraPoolSection._classes.has('hidden'), '仙舟牌组带黄泉也出现额外栏');
+    const xzNames = extraNames();
+    assert(xzNames.indexOf('街头艺人·桂乃芬') < 0, '仙舟本职业的「桂乃芬」不进额外栏');
+    assert(xzNames.indexOf('幽囚狱') < 0, '仙舟本职业的「幽囚狱」不进额外栏');
+    assert(xzNames.indexOf(SWAN) >= 0, '其他职业的「黑天鹅」仍在额外栏');
+    els.deckReset.dispatch('click');
+    els.deckDone.dispatch('click');
+    els.pickA.value = 'scholar';
+  }
+
+  console.log('测试 0f：开局界面的阵营能力介绍');
   {
     els.pickA.value = 'scholar';
     els.pickB.value = 'train';

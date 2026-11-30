@@ -325,7 +325,7 @@
       }
     },
     {
-      id: 'char_titan_heserion', name: '锐利的剑旗·海瑟音', faction: 'xianzhou', type: 'follower', cost: 2,
+      id: 'char_titan_heserion', name: '锐利的剑旗·海瑟音', faction: 'xianzhou', type: 'follower', cost: 2, dot: true,
       attack: 1, health: 1, traits: ['泰坦'], keywords: ['rush', 'lifesteal'],
       text: '突袭。噬血。由于其他卡牌效果加入手牌时，+1/+1。打出效果：使所有敌方角色附加1层裂伤；若协作不低于10，再+1/+1。进阶效果：抽取一张2费角色卡，若其为征服的凯撒·刻律德菈，本牌获得极速。',
       onAddedToHand: function (s, p, card) {

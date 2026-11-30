@@ -94,7 +94,7 @@
     // 3. 优雅之忆·黑天鹅
     // -------------------------------------------------------------------------
     {
-      id: 'black_swan', name: '优雅之忆·黑天鹅', faction: 'memoria', type: 'follower', cost: 2,
+      id: 'black_swan', name: '优雅之忆·黑天鹅', faction: 'memoria', type: 'follower', cost: 2, dot: true,
       attack: 1, health: 2, unattackable: true,
       text: '无法被攻击。入场时：获得一张「梦境交织」和「塔奥牌」。通过其他卡牌效果攻击时，为空光锥累积4点忆质，并对所有敌方角色附加1层奥迹。进阶时：为所有敌方角色和敌方牌手附加2层奥迹并累计4点忆质。',
       onEnter: function (s, p) {

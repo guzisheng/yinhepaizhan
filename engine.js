@@ -67,8 +67,27 @@
   const DECK_SIZE = 40;
   const MAX_COPIES = 3;
 
+  // 黄泉限制只统计「玩家所选阵营以外」的持续伤害牌；中立牌不计，本职业牌也不计。
+  // 老调用点没传阵营时按牌组里占比最高的职业推断，保证独立校验仍有合理结果。
+  function inferDeckFaction(deckIds) {
+    const counts = Object.create(null);
+    for (const id of deckIds) {
+      const d = CARD_DEFS[id];
+      if (!d || !d.faction || d.faction === 'neutral') continue;
+      counts[d.faction] = (counts[d.faction] || 0) + 1;
+    }
+    let best = null;
+    let bestCount = 0;
+    let tie = false;
+    for (const f in counts) {
+      if (counts[f] > bestCount) { best = f; bestCount = counts[f]; tie = false; }
+      else if (counts[f] === bestCount) tie = true;
+    }
+    return tie ? null : best;
+  }
+
   // 牌组合法性校验（构筑用）：正好 DECK_SIZE 张、同名不超过 MAX_COPIES 张
-  function validateDeck(deckIds) {
+  function validateDeck(deckIds, playerFaction) {
     const problems = [];
     if (!Array.isArray(deckIds)) return { ok: false, size: 0, problems: ['牌组数据无效'] };
     const counts = {};
@@ -87,16 +106,18 @@
     if (deckIds.length !== DECK_SIZE) {
       problems.push('牌组必须正好 ' + DECK_SIZE + ' 张，当前 ' + deckIds.length + ' 张');
     }
-    // 黄泉携带规则：带她时，牌组里最多 4 张其他职业的持续伤害牌
+    // 黄泉携带规则：带她时，玩家阵营以外的持续伤害牌最多 4 张。
+    // 中立牌不计，本职业牌也不计；用卡表显式标记 dot: true，避免召唤物施加状态被文本正则漏掉。
     if (deckIds.indexOf('p2_acheron') >= 0) {
+      const ownFaction = playerFaction || inferDeckFaction(deckIds);
       const dot = deckIds.filter(function (id) {
         const d = CARD_DEFS[id];
         if (!d || !d.faction || d.faction === 'neutral' || isToken(d)) return false;
-        const t = d.text || '';
-        return /灼烧|裂伤|奥迹|触电|震荡/.test(t);
+        if (ownFaction && d.faction === ownFaction) return false;
+        return isDotCard(d);
       });
       if (dot.length > 4) {
-        problems.push('携带「虚无的自灭·黄泉」时，其他职业的持续伤害牌最多 4 张（当前 ' + dot.length + ' 张）');
+        problems.push('携带「虚无的自灭·黄泉」时，玩家阵营以外的持续伤害牌最多 4 张（当前 ' + dot.length + ' 张）');
       }
     }
     return { ok: problems.length === 0, size: deckIds.length, problems: problems };
@@ -158,6 +179,11 @@
   // 没有编号 = 衍生牌
   function isToken(def) {
     return !!(def && !def.no);
+  }
+  // 持续伤害牌：显式标在卡表上，供黄泉构筑限制与组牌器额外栏共用。
+  // 包括通过召唤物施加灼烧 / 裂伤 / 奥迹 / 触电 / 震荡的牌。
+  function isDotCard(def) {
+    return !!(def && def.dot === true);
   }
   function factionLabel(def) {
     if (!def || !def.faction) return '';
@@ -3156,6 +3182,7 @@
     MAX_COPIES: MAX_COPIES,
     MAX_EVOLVE: MAX_EVOLVE,
     isToken: isToken,
+    isDotCard: isDotCard,
     factionLabel: factionLabel,
     FACTION_NAME: FACTION_NAME,
     startTurn: startTurn,

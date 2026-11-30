@@ -865,6 +865,17 @@
   .deckhint b { color: var(--gold); font-weight: 500; }
 
   .deckbody { display: flex; gap: 14px; flex: 1; min-height: 0; margin-bottom: 12px; }
+  .poolcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .poolcol > #poolGrid { max-height: 56vh; }
+  .poolcol:has(.extrapool:not(.hidden)) > #poolGrid { max-height: 34vh; }
+  .extrapool { display: flex; flex-direction: column; min-height: 0; }
+  .extrapool.hidden { display: none; }
+  .extratitle {
+    font-size: 11.5px; color: var(--gold); letter-spacing: .02em;
+    padding: 3px 6px 2px; border-left: 3px solid rgba(255, 209, 102, .7);
+    background: rgba(255, 209, 102, .07); margin-bottom: 2px;
+  }
+  .extrapool .extragrid { flex: 0 1 auto; max-height: 18vh; }
 
   .poolgrid {
     display: grid;
@@ -1884,6 +1895,9 @@
     .deckhint { font-size: 10px; line-height: 1.5; margin-bottom: 6px; }
     .deckbody { flex-direction: row; gap: 10px; margin-bottom: 8px; min-height: 0; }
     .deckdialog .poolgrid { max-height: 56dvh; }
+    .deckdialog .poolcol > #poolGrid { max-height: 56dvh; }
+    .deckdialog .poolcol:has(.extrapool:not(.hidden)) > #poolGrid { max-height: 34dvh; }
+    .deckdialog .extrapool .extragrid { max-height: 16dvh; }
     .deckpreview {
       display: flex; width: 196px; max-height: none; gap: 6px;
       --slot-w: 92px; --slot-h: 128px;
@@ -2254,7 +2268,13 @@
     </div>
     <p class="deckhint" id="deckHint">同名最多 <b>3</b> 张，必须正好 <b>40</b> 张。可以编入中立牌。<b>点击</b>卡池中的卡牌即可选定，右侧显示完整卡面与效果；效果里黄色的衍生牌名可以点击查看。</p>
     <div class="deckbody">
-      <div class="poolgrid" id="poolGrid"></div>
+      <div class="poolcol">
+        <div class="poolgrid" id="poolGrid"></div>
+        <div class="extrapool hidden" id="extraPoolSection">
+          <div class="extratitle" id="extraPoolTitle">黄泉额外构筑 · 其他职业持续伤害牌（0 / 4）</div>
+          <div class="poolgrid extragrid" id="extraPoolGrid"></div>
+        </div>
+      </div>
       <div class="deckpreview cardface-lg" id="deckPreview"></div>
     </div>
     <div class="actions">
