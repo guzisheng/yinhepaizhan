@@ -367,7 +367,9 @@
 
   // 给「施放者手牌中监听负面状态的卡」（卡包二·黄泉）发通知。
   // target 为 null 表示挂在牌手身上的状态。
-  function notifyNegativeStatus(state, sourcePlayer, target, targetPlayer) {
+  // 规则：按「每次附加行为」计，不按层数、也不按被附着的单位个数。
+  // 多目标效果用 withNegativeStatusBatch 包起来，整批只发一次通知。
+  function notifyNegativeStatusNow(state, sourcePlayer, target, targetPlayer) {
     for (const card of state.players[sourcePlayer].hand.slice()) {
       if (typeof card.onNegativeStatus === 'function') {
         card.onNegativeStatus(state, sourcePlayer, card, target, targetPlayer);
@@ -382,6 +384,47 @@
       player: sourcePlayer, targetPlayer: targetPlayer,
       uid: target ? target.uid : null, defId: target ? target.defId : null
     });
+  }
+
+  function notifyNegativeStatus(state, sourcePlayer, target, targetPlayer) {
+    const batch = state._negStatusBatch;
+    if (!batch) {
+      notifyNegativeStatusNow(state, sourcePlayer, target, targetPlayer);
+      return;
+    }
+    // 同一批里同一施放者只记一次；目标信息与首个被附着的单位一致即可。
+    if (!Object.prototype.hasOwnProperty.call(batch.sources, sourcePlayer)) {
+      batch.sources[sourcePlayer] = { target: target, targetPlayer: targetPlayer };
+    }
+  }
+
+  function beginNegativeStatusBatch(state) {
+    let batch = state._negStatusBatch;
+    if (!batch) {
+      batch = state._negStatusBatch = { depth: 0, sources: Object.create(null) };
+    }
+    batch.depth += 1;
+  }
+
+  function endNegativeStatusBatch(state) {
+    const batch = state._negStatusBatch;
+    if (!batch) return;
+    batch.depth -= 1;
+    if (batch.depth > 0) return;
+    state._negStatusBatch = null;
+    for (const key in batch.sources) {
+      const info = batch.sources[key];
+      notifyNegativeStatusNow(state, Number(key), info.target, info.targetPlayer);
+    }
+  }
+
+  function withNegativeStatusBatch(state, fn) {
+    beginNegativeStatusBatch(state);
+    try {
+      return fn();
+    } finally {
+      endNegativeStatusBatch(state);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2708,6 +2751,9 @@
       if (loc) notifyNegativeStatus(state, other(loc.player), target, loc.player);
     },
     notifyNegativeStatus: notifyNegativeStatus,
+    beginNegativeStatusBatch: beginNegativeStatusBatch,
+    endNegativeStatusBatch: endNegativeStatusBatch,
+    withNegativeStatusBatch: withNegativeStatusBatch,
 
     // 弱点修改（敌方牌手受伤 +1，持续 N 个回合）
     grantWeakness: function (state, player, n) {
@@ -2769,19 +2815,21 @@
 
     hasMemory: function (state, player, n) { return hasMemory(state, player, n); },
 
-    // 给敌方角色/牌手附加奥迹层数
+    // 给敌方角色/牌手附加奥迹层数：整批算一次附加行为
     applyArcana: function (state, player, n, opts) {
       opts = opts || {};
       const enemy = other(player);
-      for (const c of state.players[enemy].field) {
-        if (c.stealth) continue;
-        c.arcana += n;
-        notifyNegativeStatus(state, player, c, enemy);
-      }
-      if (opts.leader !== false) {
-        state.players[enemy].leaderArcana += n;
-        notifyNegativeStatus(state, player, null, enemy);
-      }
+      withNegativeStatusBatch(state, function () {
+        for (const c of state.players[enemy].field) {
+          if (c.stealth) continue;
+          c.arcana += n;
+          notifyNegativeStatus(state, player, c, enemy);
+        }
+        if (opts.leader !== false) {
+          state.players[enemy].leaderArcana += n;
+          notifyNegativeStatus(state, player, null, enemy);
+        }
+      });
     },
 
     tickArcana: function (state, player) { tickArcana(state, player); },

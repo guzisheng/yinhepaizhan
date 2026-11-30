@@ -42,6 +42,58 @@ console.log('测试 1：黄泉减费每回合最多 3 次，打出全体伤害�
   assert(target.health === 14, '敌方角色同样吃到 3 次 2 伤');
 }
 
+console.log('测试 1b：黄泉减费按「每次附加行为」计，不按目标数或层数');
+{
+  function fresh() {
+    const s = makeGame();
+    const a = give(s, 0, 'p2_acheron');
+    a.acheronCuts = 0;
+    return { s: s, a: a };
+  }
+  function manyEnemies(s, n) {
+    for (let i = 0; i < n; i++) foe(s, 20);
+  }
+
+  {
+    const f = fresh();
+    manyEnemies(f.s, 3);
+    E.CARD_DEFS.p2_guiwaifen.onEnter(f.s, 0, E.makeCard('p2_guiwaifen'));
+    assert(E.effectiveCost(f.a, 0) === 8, '一次对全体+牌手附加灼烧只减 1 费');
+  }
+  {
+    const f = fresh();
+    const t = foe(f.s, 20);
+    E.FX.grantWound(f.s, 0, t.uid, 3);
+    assert(E.effectiveCost(f.a, 0) === 8, '一次附加 3 层裂伤只减 1 费');
+  }
+  {
+    const f = fresh();
+    manyEnemies(f.s, 3);
+    E.FX.applyArcana(f.s, 0, 2, { leader: true });
+    assert(E.effectiveCost(f.a, 0) === 8, '一次全体+牌手附加奥迹只减 1 费');
+  }
+  {
+    const f = fresh();
+    manyEnemies(f.s, 3);
+    for (let i = 0; i < 4; i++) {
+      E.CARD_DEFS.p2_guiwaifen.onEnter(f.s, 0, E.makeCard('p2_guiwaifen'));
+    }
+    assert(E.effectiveCost(f.a, 0) === 6, '四次独立附加行为才按上限减 3 费');
+  }
+  {
+    const f = fresh();
+    manyEnemies(f.s, 3);
+    E.CARD_DEFS.firefly.onEnterFromHand(f.s, 0, E.makeCard('firefly'));
+    assert(E.effectiveCost(f.a, 0) === 8, '流萤全体灼烧只算一次附加行为');
+  }
+  {
+    const f = fresh();
+    const t = foe(f.s, 20);
+    E.CARD_DEFS.kafka.onAdvance(f.s, 0, E.makeCard('kafka'), t.uid);
+    assert(E.effectiveCost(f.a, 0) === 8, '卡芙卡进阶附加触电只减 1 费');
+  }
+}
+
 console.log('测试 2：波提欧被破坏敌方角色时成长，银色弹药挂裂伤并封锁攻击');
 {
   const s = makeGame();

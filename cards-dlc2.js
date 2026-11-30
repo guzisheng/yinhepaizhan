@@ -96,8 +96,11 @@
     FX.notifyNegativeStatus(s, p, target, tp);
   }
 
+  // 「对所有敌人附加」是一次附加行为：多个目标只让黄泉减费一次。
   function allEnemyStatus(s, p, kind, n) {
-    forEachEnemy(s, p, function (t, tp) { applyStatus(s, p, t, tp, kind, n); });
+    FX.withNegativeStatusBatch(s, function () {
+      forEachEnemy(s, p, function (t, tp) { applyStatus(s, p, t, tp, kind, n); });
+    });
   }
 
   // 「结算一次灼烧 / 裂伤」：固定 1 点伤害、层数 -1。
@@ -522,11 +525,13 @@
       attack: 5, health: 5, keywords: ['rush'], traits: ['金人'],
       text: '金人 突袭。优先攻击拥有强烈震荡的敌方角色。入场时，对所有敌方角色造成2点伤害并附加一层「震荡」。',
       onEnter: function (s, p) {
-        for (const c of s.players[other(p)].field.slice()) {
-          if (def(c).type !== 'follower') continue;
-          FX.damage(s, p, other(p), c, 2);
-          if (c.health > 0) applyStatus(s, p, c, other(p), 'stagger', 1);
-        }
+        FX.withNegativeStatusBatch(s, function () {
+          for (const c of s.players[other(p)].field.slice()) {
+            if (def(c).type !== 'follower') continue;
+            FX.damage(s, p, other(p), c, 2);
+            if (c.health > 0) applyStatus(s, p, c, other(p), 'stagger', 1);
+          }
+        });
       }
     },
     {

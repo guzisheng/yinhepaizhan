@@ -143,8 +143,10 @@
       canFreeAdvance: function (s, p) { return s.players[p].leaderHp >= 15; },
       text: '牌手血量不低于15时，进阶不消耗进阶次数。打出效果：对所有敌方角色施加1层灼烧，回复牌手2点血量。进阶效果：随机将牌组中的一张4费角色卡加入手牌并使其费用-1。',
       onEnterFromHand: function (s, p) {
-        s.players[1 - p].field.forEach(function (c) {
-          if (def(c).type === 'follower') FX.applyAilment(s, 1 - p, c, 'burn', 1);
+        FX.withNegativeStatusBatch(s, function () {
+          s.players[1 - p].field.forEach(function (c) {
+            if (def(c).type === 'follower') FX.applyAilment(s, 1 - p, c, 'burn', 1);
+          });
         });
         FX.healLeader(s, p, 2);
       },

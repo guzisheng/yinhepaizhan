@@ -334,8 +334,10 @@
         card.maxHealth += 1;
       },
       onEnterFromHand: function (s, p, card) {
-        s.players[1 - p].field.slice().forEach(function (c) {
-          if (E.getDef(c).type === 'follower') FX.grantWound(s, p, c.uid, 1);
+        FX.withNegativeStatusBatch(s, function () {
+          s.players[1 - p].field.slice().forEach(function (c) {
+            if (E.getDef(c).type === 'follower') FX.grantWound(s, p, c.uid, 1);
+          });
         });
         if (coop(s, p) >= 10) {
           card.attack += 1;

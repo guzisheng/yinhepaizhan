@@ -57,10 +57,10 @@
         const loc = find(s, targetUid);
         if (loc && loc.zone === 'field' && loc.player !== p && !loc.card.stealth) {
           FX.damageTarget(s, p, loc.card.uid, 2);
-          if (loc.card.health > 0) loc.card.shock = (loc.card.shock || 0) + 1;
+          if (loc.card.health > 0) FX.applyAilment(s, loc.player, loc.card, 'shock', 1);
         } else {
           FX.damageEnemyLeader(s, p, 2);
-          s.players[1 - p].leaderShock += 1;
+          FX.applyAilment(s, 1 - p, null, 'shock', 1);
         }
       }
     },
@@ -359,12 +359,14 @@
         if (enemy.length === 0) return;
         const t = enemy[Math.floor(Math.random() * enemy.length)];
         FX.damageTarget(s, p, t.uid, 2);
-        if (t.health > 0) t.burn = (t.burn || 0) + 1;
+        if (t.health > 0) FX.applyAilment(s, 1 - p, t, 'burn', 1);
       },
       onEnterFromHand: function (s, p) {
-        for (const c of s.players[1 - p].field) {
-          if (E.getDef(c).type === 'follower') c.burn = (c.burn || 0) + 2;
-        }
+        FX.withNegativeStatusBatch(s, function () {
+          for (const c of s.players[1 - p].field) {
+            if (E.getDef(c).type === 'follower') FX.applyAilment(s, 1 - p, c, 'burn', 2);
+          }
+        });
       },
       onAfterAttack: function (s, p, card, defender, result) {
         if (defender && !result.targetAlive) {
