@@ -297,4 +297,77 @@ console.log('测试 10：黄泉只限制「玩家阵营以外」的持续伤害�
     '仙舟玩家：第 5 张跨阵营持续伤害牌被拒绝');
 }
 
+console.log('测试 11：依赖本牌研究进度的学者法术带 research 关键词');
+{
+  const ids = ['p2_chadwick_dream', 'p2_virtual_tree', 'p2_wubbao_burst',
+    'p2_ruan_mei_reward', 'p2_string_sound', 'p2_boundary'];
+  for (const id of ids) {
+    assert((E.CARD_DEFS[id].keywords || []).indexOf('research') >= 0,
+      id + ' 带 research 关键词');
+  }
+}
+
+console.log('测试 12：研究法术按打出前进度结算，自身使用不额外 +1');
+{
+  const s = makeGame();
+  const spell = give(s, 0, 'p2_string_sound');
+  const other = give(s, 0, 'p2_boundary');
+  E.playCard(s, 0, spell.uid);
+  assert(other.research === 1, '使用法术使手牌中其他研究牌 +1');
+  const played = s.players[0].graveyard.find(c => c.uid === spell.uid);
+  assert(played && played.research === 0, '被打出的研究法术自身不因这次使用 +1');
+}
+{
+  const s = makeGame();
+  const spell = give(s, 0, 'p2_string_sound');
+  spell.research = 4;
+  E.playCard(s, 0, spell.uid);
+  const ruanMei = s.players[0].hand.find(c => c.defId === 'ruan_mei');
+  assert(ruanMei && E.effectiveCost(ruanMei, 0) === 2,
+    '研究 4 未达 5，不触发减费（若自身先 +1 会误触发）');
+}
+{
+  const s = makeGame();
+  const spell = give(s, 0, 'p2_string_sound');
+  spell.research = 5;
+  E.playCard(s, 0, spell.uid);
+  const ruanMei = s.players[0].hand.find(c => c.defId === 'ruan_mei');
+  assert(ruanMei && E.effectiveCost(ruanMei, 0) === 1,
+    '研究 5 按打出前进度触发减费');
+}
+
+console.log('测试 13：虚数之树理论按打出前研究进度决定是否抽牌');
+{
+  const s = makeGame();
+  const spell = give(s, 0, 'p2_virtual_tree');
+  spell.research = 4;
+  const target = give(s, 0, 'p2_chadwick_dream');
+  s.players[0].deck = [E.makeCard('neutral_scout')];
+  E.playCard(s, 0, spell.uid, target.uid);
+  assert(target.research === 2,
+    '指定手牌获得 1 点研究进度，加上使用法术的通用 +1，共 2 点');
+  assert(s.players[0].hand.length === 1, '研究 4 未达 5，不抽牌');
+}
+{
+  const s = makeGame();
+  const spell = give(s, 0, 'p2_virtual_tree');
+  spell.research = 5;
+  const target = give(s, 0, 'p2_chadwick_dream');
+  s.players[0].deck = [E.makeCard('neutral_scout')];
+  E.playCard(s, 0, spell.uid, target.uid);
+  assert(s.players[0].hand.length === 2 &&
+    s.players[0].hand.some(c => c.defId === 'neutral_scout'),
+    '研究 5 按打出前进度抽 1 张牌');
+}
+
+console.log('测试 14：查德威克之梦 / 划定边界的费用 -x 按打出前研究进度');
+{
+  const dream = E.makeCard('p2_chadwick_dream');
+  dream.research = 3;
+  assert(E.effectiveCost(dream, 0) === 2, '查德威克之梦 5-3=2 费');
+  const boundary = E.makeCard('p2_boundary');
+  boundary.research = 3;
+  assert(E.effectiveCost(boundary, 0) === 4, '划定边界 7-3=4 费');
+}
+
 console.log('全部通过');

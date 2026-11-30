@@ -741,7 +741,7 @@
     // 银河学者
     // =======================================================================
     {
-      id: 'p2_chadwick_dream', name: '查德威克之梦', faction: 'scholar', type: 'spell', cost: 5,
+      id: 'p2_chadwick_dream', name: '查德威克之梦', faction: 'scholar', type: 'spell', cost: 5, keywords: ['research'],
       costRule: function (s, p, card) { return Math.max(0, (def(card).cost || 0) - (card.research || 0)); },
       text: '费用-x，x为本牌的研究进度。对随机敌方角色造成3点伤害，随后抽一张牌。',
       onPlay: function (s, p) {
@@ -750,7 +750,7 @@
       }
     },
     {
-      id: 'p2_virtual_tree', name: '虚数之树理论', faction: 'scholar', type: 'spell', cost: 1,
+      id: 'p2_virtual_tree', name: '虚数之树理论', faction: 'scholar', type: 'spell', cost: 1, keywords: ['research'],
       needChoice: function () { return { kind: 'target', count: 1, from: 'hand', prompt: '虚数之树理论：选择一张手牌' }; },
       text: '指定一个手牌，使其研究进度+1，随后若本牌的研究进度不低于5，抽一张牌。',
       onPlay: function (s, p, card, targetUid) {
@@ -761,7 +761,7 @@
       }
     },
     {
-      id: 'p2_wubbao_burst', name: '呜呜伯大爆发', faction: 'scholar', type: 'spell', cost: 5,
+      id: 'p2_wubbao_burst', name: '呜呜伯大爆发', faction: 'scholar', type: 'spell', cost: 5, keywords: ['research'],
       text: '召唤2个呜呜伯并触发其打出效果，若本牌的研究进度不低于10，额外使其进阶。',
       onPlay: function (s, p, card) {
         const researchBefore = card.research || 0;
@@ -787,7 +787,7 @@
       }
     },
     {
-      id: 'p2_ruan_mei_reward', name: '阮·梅的奖励', faction: 'scholar', type: 'spell', cost: 3,
+      id: 'p2_ruan_mei_reward', name: '阮·梅的奖励', faction: 'scholar', type: 'spell', cost: 3, keywords: ['research'],
       text: '抽取2张手牌，若本牌的研究进度不低于6，则回复2费用并回复2点血量，额外使所有手牌的研究进度+1。',
       onPlay: function (s, p, card) {
         const researchBefore = card.research || 0;
@@ -800,7 +800,7 @@
       }
     },
     {
-      id: 'p2_string_sound', name: '弦音', faction: 'scholar', type: 'spell', cost: 2,
+      id: 'p2_string_sound', name: '弦音', faction: 'scholar', type: 'spell', cost: 2, keywords: ['research'],
       text: '将一张生命的天才·阮·梅加入手牌，随后若本牌的研究进度不低于5，则使其费用-1；若不低于10，则使其研究进度+3并获得「进阶时不消耗进阶次数」。',
       onPlay: function (s, p, card) {
         const researchBefore = card.research || 0;
@@ -811,7 +811,7 @@
       }
     },
     {
-      id: 'p2_boundary', name: '划定边界', faction: 'scholar', type: 'spell', cost: 7,
+      id: 'p2_boundary', name: '划定边界', faction: 'scholar', type: 'spell', cost: 7, keywords: ['research'],
       costRule: function (s, p, card) { return Math.max(0, (def(card).cost || 0) - (card.research || 0)); },
       needChoice: function () { return { kind: 'target', count: 1, from: 'allyField', prompt: '划定边界：选择一个我方角色' }; },
       text: '费用-x，x为本牌的研究进度。选择一个场上的我方角色，使其获得极速和+1/+1。',
