@@ -932,6 +932,7 @@
 
   function startGame() {
     pvpMode = false;
+    setRoomBadge('');
     if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
     const mine = FACTIONS.filter(function (f) { return f.key === $('pickA').value; })[0];
     const bKey = $('pickB').value;
@@ -3527,6 +3528,32 @@
     if (el) el.textContent = text;
   }
 
+  // 战斗顶栏显示房间号，联机时可见，点一下复制给朋友。
+  let currentRoomCode = '';
+  function setRoomBadge(code) {
+    currentRoomCode = code || '';
+    const el = $('roomBadge');
+    if (!el) return;
+    if (!currentRoomCode) { el.classList.remove('on'); el.textContent = ''; return; }
+    el.textContent = '房间 ' + currentRoomCode + ' ⧉';
+    el.classList.add('on');
+  }
+  function copyRoomCode() {
+    if (!currentRoomCode) return;
+    const done = function () { toast('房间号 ' + currentRoomCode + ' 已复制'); };
+    const fallback = function () {
+      const ta = document.createElement('textarea');
+      ta.value = currentRoomCode;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('房间号：' + currentRoomCode); }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(currentRoomCode).then(done).catch(fallback);
+    } else fallback();
+  }
+
   function currentFaction() {
     return FACTIONS.filter(function (f) { return f.key === $('pickA').value; })[0] || FACTIONS[0];
   }
@@ -3562,6 +3589,7 @@
     pvpMode = true;
     if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
     setSeat(room.seat);
+    setRoomBadge(room.code);
     $('startOverlay').classList.add('hidden');
     $('resultOverlay').classList.add('hidden');
     pvpStatus('房间 ' + room.code + ' · 等待对手加入…');
@@ -3697,6 +3725,7 @@
     $('enemyFacChip').onclick = function (e) { e.stopPropagation(); openAbility(); };
     $('restartBtn').onclick = function () {
       pvpMode = false;
+      setRoomBadge('');
       if (window.PvP) window.PvP.stop();
       if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
       setSeat(0);
@@ -3705,12 +3734,14 @@
     };
     $('againBtn').onclick = function () {
       pvpMode = false;
+      setRoomBadge('');
       if (window.PvP) window.PvP.stop();
       if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
       setSeat(0);
       $('resultOverlay').classList.add('hidden');
       $('startOverlay').classList.remove('hidden');
     };
+    if ($('roomBadge')) $('roomBadge').onclick = function (e) { e.stopPropagation(); copyRoomCode(); };
     $('endTurnBtn').onclick = function (e) { e.stopPropagation(); endTurn(); };
     $('logClear').onclick = function (e) {
       e.stopPropagation();

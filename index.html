@@ -49,6 +49,14 @@
   .topline .brand b { color: var(--gold); font-weight: 500; }
   .topline .spacer { flex: 1; }
   .topline .turn { color: var(--text); }
+  .roombadge {
+    display: none; align-items: center; gap: 4px;
+    color: var(--gold); cursor: pointer; user-select: none;
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 1px 9px; white-space: nowrap;
+  }
+  .roombadge.on { display: inline-flex; }
+  .roombadge:hover { border-color: var(--gold); }
 
   .btn {
     font: inherit; font-size: 12px;
@@ -2055,6 +2063,7 @@
 
     <div class="topline">
       <span class="brand">星穹铁道 · <b>卡牌对战</b></span>
+      <span class="roombadge" id="roomBadge" title="点击复制房间号"></span>
       <span class="turn" id="turnBadge">—</span>
       <span class="spacer"></span>
       <button class="btn" id="restartBtn">重开</button>

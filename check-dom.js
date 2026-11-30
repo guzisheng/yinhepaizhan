@@ -66,7 +66,7 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 });
 ['enemyDeckZone', 'allyDeckZone', 'enemyGraveZone', 'allyGraveZone',
  'enemyDeckNum', 'allyDeckNum', 'enemyGraveNum', 'allyGraveNum',
- 'pvpCreateBtn', 'pvpCodeInput', 'pvpJoinBtn', 'pvpStatus'].forEach(id => {
+ 'pvpCreateBtn', 'pvpCodeInput', 'pvpJoinBtn', 'pvpStatus', 'roomBadge'].forEach(id => {
   console.log('#' + id + ':', htmlIds.has(id) ? '有' : '缺失');
 });
 
@@ -88,8 +88,13 @@ const engineJs = fs.readFileSync('engine.js', 'utf8');
  ['开局锁带时间戳', /starting_at: Date\.now\(\)/],
  ['开局锁推进版本', /version: \(fresh\.version \|\| 0\) \+ 1/],
  ['开局锁超时接管', /START_CLAIM_TTL/],
- ['starting 状态文案', /r\.status === 'starting'/]].forEach(([name, re]) => {
-  console.log(name + ':', re.test(engineJs) || re.test(ui) || re.test(pvpJs) ? '有' : '缺失');
+ ['starting 状态文案', /r\.status === 'starting'/],
+ ['房间号角标', /id="roomBadge"/],
+ ['房间号角标样式', /\.roombadge\.on\s*\{/],
+ ['点击复制房间号', /function copyRoomCode/],
+ ['进入房间显示房间号', /setRoomBadge\(room\.code\)/],
+ ['单机隐藏房间号', /setRoomBadge\(''\)/]].forEach(([name, re]) => {
+  console.log(name + ':', re.test(html) || re.test(engineJs) || re.test(ui) || re.test(pvpJs) ? '有' : '缺失');
 });
 
 // 手机端布局：左侧可折叠日志、双方资源归属、两格进阶指示器
