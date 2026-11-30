@@ -1,0 +1,129 @@
+/**
+ * 房间号 PvP 同步测试：用内存版云数据库模拟创建 → 加入 → 房主开局 → 动作钩子。
+ */
+const crypto = require('crypto');
+const assert = require('assert');
+
+const rows = [];
+const db = {
+  from: function () {
+    const b = {
+      mode: null, filters: [], row: null, patch: null, returning: false,
+      select: function () { if (!this.mode) this.mode = 'select'; this.returning = true; return this; },
+      insert: function (row) { this.mode = 'insert'; this.row = row; return this; },
+      update: function (patch) { this.mode = 'update'; this.patch = patch; return this; },
+      eq: function (k, v) { this.filters.push([k, v]); return this; },
+      match: function (obj) {
+        Object.keys(obj).forEach(k => this.filters.push([k, obj[k]]));
+        return this;
+      },
+      maybeSingle: async function () {
+        const found = this.exec();
+        return { data: found[0] || null, error: null };
+      },
+      exec: function () {
+        let found = rows.slice();
+        this.filters.forEach(([k, v]) => {
+          found = found.filter(r => JSON.stringify(r[k]) === JSON.stringify(v));
+        });
+        if (this.mode === 'insert') {
+          const row = Object.assign({}, this.row);
+          rows.push(row);
+          return [row];
+        }
+        if (this.mode === 'update') {
+          found.forEach(r => Object.assign(r, this.patch));
+          return found;
+        }
+        return found;
+      },
+      then: function (res, rej) {
+        return Promise.resolve({ data: this.exec(), error: null }).then(res, rej);
+      }
+    };
+    return b;
+  }
+};
+
+const store = new Map();
+globalThis.localStorage = {
+  getItem: k => store.has(k) ? store.get(k) : null,
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: k => store.delete(k)
+};
+globalThis.WorkBuddyCloud = {
+  createWorkBuddyCloud: function () { return { database: db }; }
+};
+
+const E = require('./engine.js');
+['cards', 'cards-train', 'cards-xianzhou', 'cards-memoria', 'cards-ipc',
+  'cards-starhunter', 'cards-neutral', 'cards-dlc1', 'cards-dlc2']
+  .forEach(f => require('./' + f));
+const PvP = require('./pvp.js');
+
+function log(msg) { console.log('  ok - ' + msg); }
+
+(async function () {
+  assert(PvP.ready, '云服务客户端初始化成功');
+  log('云服务客户端初始化成功');
+
+  const deck = new Array(40).fill('neutral_scout');
+  const hostSetup = { deck: deck, faction: 'scholar', name: '房主' };
+  const host = await PvP.createRoom(hostSetup);
+  assert(/^\d{6}$/.test(host.code), '房间号是 6 位数字');
+  assert(host.seat === 0, '房主坐 0 号位');
+  log('创建房间生成 6 位房间号，房主坐 0 号位');
+
+  const guest = await PvP.joinRoom(host.code, { deck: deck, faction: 'star_train', name: '客人' });
+  assert(guest.seat === 1, '加入者坐 1 号位');
+  let room = await PvP.getRoom(host.code);
+  assert(room.status === 'ready', '客人加入后房间进入 ready');
+  assert(room.guest_setup.name === '客人', '客人的牌组配置已写入房间');
+  log('加入房间：1 号位、房间状态 ready、客人配置入库');
+
+  // 测试里房主与客人共用同一个 JS 上下文；把本地座位恢复成房主再轮询。
+  localStorage.setItem('hsr_pvp_' + host.code,
+    JSON.stringify({ seat: 0, token: host.token, setup: hostSetup }));
+
+  const states = [];
+  const errors = [];
+  const stop = PvP.watch(host.code, {
+    onState: s => states.push(s),
+    onError: e => errors.push(e)
+  });
+  await new Promise(r => setTimeout(r, 1500));
+  stop();
+
+  assert(errors.length === 0, '轮询期间没有同步错误');
+  assert(states.length >= 1, '房主轮询后产生对局状态');
+  const state = states[0];
+  assert(state.players.length === 2, '状态包含双方玩家');
+  assert(state.players[0].faction === 'scholar' && state.players[1].faction === 'star_train',
+    '双方阵营按各自配置建立');
+  assert(state.phase === 'playing', '状态已进入正式对局');
+  log('房主自动开局：双方牌组/阵营写入同一份状态');
+
+  room = await PvP.getRoom(host.code);
+  assert(room.status === 'playing' && room.version >= 1, '房间状态与版本号已推进');
+  log('状态上传后房间里是 playing + version >= 1');
+
+  const hookCalls = [];
+  PvP.installHooks(function (s, name) { hookCalls.push(name); });
+  state.active = 0;
+  state.players[0].energy = 99;
+  state.players[0].memory = 99;
+  state.players[0].fuel = 99;
+  state.players[0].capital = 99;
+  E.bindState(state);
+  const card = state.players[0].hand.find(c => E.canPlay(state, 0, c.uid));
+  assert(!!card, '房主起手至少有一张可打出的牌');
+  E.playCard(state, 0, card.uid);
+  assert(hookCalls.includes('playCard'), '出牌后触发状态上传钩子');
+  PvP.uninstallHooks();
+  log('动作钩子：出牌后自动上传新状态');
+
+  console.log('PvP 同步测试全部通过');
+})().catch(function (err) {
+  console.error('FAIL:', err && err.stack ? err.stack : err);
+  process.exit(1);
+});

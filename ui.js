@@ -5,8 +5,9 @@
   const FX = E.FX;
   const AI = window.CardAI;
 
-  const PLAYER = 0;
-  const ENEMY = 1;
+  // PvP 加入者坐 1 号位；所有 UI 判断都走这两个动态座位常量。
+  let PLAYER = 0;
+  let ENEMY = 1;
   const SLOTS = 5;
 
   // 阵营配置：mech 是阵营专属资源/机制名，ability 是官方规则原文的整理版
@@ -3309,6 +3310,7 @@
   // ---------------------------------------------------------------------------
   function ensureAI() {
     if (!state || state.phase === 'over') return;
+    if (window.PvP && window.PvP.active()) return;   // 房间对战由远端玩家行动
     if (awaitingDecision()) return;      // 玩家还有翻开/三选一没点，AI 得等
     if (state.active !== ENEMY) return;
     if (aiTimer) return;
@@ -3498,13 +3500,119 @@
   }
 
   // ---------------------------------------------------------------------------
+  // 房间号 PvP
+  // ---------------------------------------------------------------------------
+  function setSeat(seat) {
+    PLAYER = seat === 1 ? 1 : 0;
+    ENEMY = 1 - PLAYER;
+  }
+
+  function pvpStatus(text) {
+    const el = $('pvpStatus');
+    if (el) el.textContent = text;
+  }
+
+  function currentFaction() {
+    return FACTIONS.filter(function (f) { return f.key === $('pickA').value; })[0] || FACTIONS[0];
+  }
+
+  function pvpSetup() {
+    const f = currentFaction();
+    const deck = readSavedDeck(f).slice();
+    if (myDeckShuffled && myDeckShuffled.length === deck.length) {
+      return { deck: myDeckShuffled.slice(), faction: f.faction, factionKey: f.key, name: f.name };
+    }
+    E.shuffleArray(deck);
+    return { deck: deck, faction: f.faction, factionKey: f.key, name: f.name };
+  }
+
+  function applyRemoteState(remote) {
+    if (!remote || !remote.players) return;
+    state = remote;
+    E.bindState(state);
+    pending = null;
+    selected = null;
+    attackerUid = null;
+    hideCardPop();
+    fxLogIndex = state.log.length;   // 远端状态整份覆盖，不重播历史动画
+    fxHistory = [];
+    lastTurnKey = '';
+    bannerCooldown = 0;
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    render();
+    checkResult();
+  }
+
+  function enterPvp(room) {
+    setSeat(room.seat);
+    $('startOverlay').classList.add('hidden');
+    $('resultOverlay').classList.add('hidden');
+    pvpStatus('房间 ' + room.code + ' · 等待对手加入…');
+
+    window.PvP.installHooks(function (s) {
+      window.PvP.pushState(s).catch(function (e) {
+        toast('状态同步失败：' + (e.message || e));
+      });
+    });
+
+    window.PvP.watch(room.code, {
+      onStatus: function (r) {
+        if (r.status === 'waiting') pvpStatus('房间 ' + room.code + ' · 等待朋友加入');
+        else if (r.status === 'ready') pvpStatus('房间 ' + room.code + ' · 对手已加入，正在开局');
+        else if (r.status === 'playing') pvpStatus('房间 ' + room.code + ' · 联机对战中');
+      },
+      onState: function (remote) {
+        applyRemoteState(remote);
+        pvpStatus('房间 ' + room.code + ' · 联机对战中');
+      },
+      onError: function (msg) { toast('联机同步：' + msg); }
+    });
+  }
+
+  async function startPvpCreate() {
+    if (!window.PvP || !window.PvP.ready) { toast('云服务未就绪'); return; }
+    const setup = pvpSetup();
+    const check = E.validateDeck(setup.deck, setup.faction);
+    if (!check.ok) { toast(check.problems[0] || '牌组不合法'); return; }
+    try {
+      const room = await window.PvP.createRoom(setup);
+      enterPvp(room);
+      tryLockLandscape();
+    } catch (e) { toast((e && e.message) || '创建房间失败'); }
+  }
+
+  async function startPvpJoin() {
+    if (!window.PvP || !window.PvP.ready) { toast('云服务未就绪'); return; }
+    const code = window.PvP.normalizeCode($('pvpCodeInput').value);
+    if (code.length !== 6) { toast('请输入 6 位房间号'); return; }
+    const setup = pvpSetup();
+    const check = E.validateDeck(setup.deck, setup.faction);
+    if (!check.ok) { toast(check.problems[0] || '牌组不合法'); return; }
+    try {
+      const room = await window.PvP.joinRoom(code, setup);
+      enterPvp(room);
+      tryLockLandscape();
+    } catch (e) { toast((e && e.message) || '加入房间失败'); }
+  }
+
+  // ---------------------------------------------------------------------------
   // 绑定
   // ---------------------------------------------------------------------------
   function bind() {
     // 点「开始对战」= 用户手势，借这个时机在手机上申请全屏 + 锁横屏（失败也不影响开局）
     $('startBtn').onclick = function () {
+      if (window.PvP && window.PvP.active()) window.PvP.stop();
+      setSeat(0);
       tryLockLandscape();
       startGame();
+    };
+    if ($('pvpCreateBtn')) $('pvpCreateBtn').onclick = function (e) {
+      e.stopPropagation();
+      startPvpCreate();
+    };
+    if ($('pvpJoinBtn')) $('pvpJoinBtn').onclick = function (e) {
+      e.stopPropagation();
+      startPvpJoin();
     };
     // 竖屏挡板：横过来就自动消失，也允许玩家坚持竖屏（记在本次会话里）
     if ($('rotateSkip')) {
@@ -4213,6 +4321,7 @@
 
   // 调试／自动化测试钩子：暴露内部状态与选择流程入口
   window.__gameUI = {
+    setSeat: setSeat,
     render: render,
     state: function () { return state; },
     pending: function () { return pending; },

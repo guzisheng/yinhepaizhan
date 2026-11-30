@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <title>星穹铁道 · 卡牌对战</title>
 <style>
   :root {
@@ -64,6 +65,14 @@
   .btn.primary { background: linear-gradient(180deg, #3a7ad4, #22508f); border-color: #7fb2f5; }
   .btn.primary:hover { background: linear-gradient(180deg, #4a8ce6, #2b5fa8); }
   .btn.danger { background: rgba(150, 48, 40, .32); border-color: rgba(255, 130, 112, .5); }
+  .pvpbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .pvpbar input {
+    font: inherit; font-size: 12px; width: 96px; padding: 5px 8px;
+    color: var(--text); background: rgba(6, 10, 20, .8);
+    border: 1px solid var(--line-2); border-radius: 6px;
+    letter-spacing: 2px; text-align: center;
+  }
+  .pvpstatus { font-size: 11px; color: var(--gold); flex: 1; min-width: 120px; }
 
   .stage {
     flex: 1;
@@ -2230,6 +2239,12 @@
       <button class="btn" id="abilityBtn">阵营能力</button>
       <button class="btn primary" id="startBtn">开始对战</button>
     </div>
+    <div class="pvpbar">
+      <button class="btn" id="pvpCreateBtn">创建房间</button>
+      <input id="pvpCodeInput" maxlength="6" placeholder="房间号" inputmode="numeric">
+      <button class="btn" id="pvpJoinBtn">加入房间</button>
+      <span class="pvpstatus" id="pvpStatus">联机对战：使用当前我方阵营与牌组</span>
+    </div>
   </div>
 </div>
 
@@ -2339,6 +2354,8 @@
 <script src="cards-dlc2.js"></script>
 <script src="art.js"></script>
 <script src="ai.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="pvp.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

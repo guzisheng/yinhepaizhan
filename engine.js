@@ -3239,6 +3239,7 @@
     FACTION_NAME: FACTION_NAME,
     startTurn: startTurn,
     endTurn: endTurn,
+    bindState: bindState,
     canPlay: canPlay,
     playCard: playCard,
     describeChoice: describeChoice,

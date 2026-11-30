@@ -52,7 +52,9 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 ['强烈震荡样式', /\.res\.strongstagger\s*\{/],
 ['无法被攻击标签样式', /\.badge\.unattackable\s*\{/],
 ['黄泉额外构筑栏', /\.extrapool\s*\{/],
-['额外构筑栏标题', /\.extratitle\s*\{/]].forEach(([name, re]) => {
+['额外构筑栏标题', /\.extratitle\s*\{/],
+['房间对战控制条', /\.pvpbar\s*\{/],
+['房间号输入框', /\.pvpbar input\s*\{/]].forEach(([name, re]) => {
   console.log(name + ' 样式:', re.test(html) ? '有' : '缺失');
 });
 
@@ -63,8 +65,26 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
   console.log('.' + c + ' 样式:', has ? '有' : '缺失');
 });
 ['enemyDeckZone', 'allyDeckZone', 'enemyGraveZone', 'allyGraveZone',
- 'enemyDeckNum', 'allyDeckNum', 'enemyGraveNum', 'allyGraveNum'].forEach(id => {
+ 'enemyDeckNum', 'allyDeckNum', 'enemyGraveNum', 'allyGraveNum',
+ 'pvpCreateBtn', 'pvpCodeInput', 'pvpJoinBtn', 'pvpStatus'].forEach(id => {
   console.log('#' + id + ':', htmlIds.has(id) ? '有' : '缺失');
+});
+
+// PvP：SDK + 房间同步脚本 + 动态座位
+const pvpJs = fs.readFileSync('pvp.js', 'utf8');
+const engineJs = fs.readFileSync('engine.js', 'utf8');
+[['云服务 SDK', /workbuddy-cloud-sdk@dev\/lib\/index\.global\.js/],
+ ['PvP 同步脚本', /<script src="pvp\.js"><\/script>/],
+ ['PvP 创建房间入口', /startPvpCreate/],
+ ['PvP 加入房间入口', /startPvpJoin/],
+ ['动态座位映射', /let PLAYER = 0;\s*\n\s*let ENEMY = 1;/]].forEach(([name, re]) => {
+  console.log(name + ':', re.test(html) || re.test(ui) ? '有' : '缺失');
+});
+[['引擎状态绑定导出', /bindState: bindState/],
+ ['云端客户端初始化', /WorkBuddyCloud\.createWorkBuddyCloud\(/],
+ ['房间表读取', /from\(TABLE\)\.select/],
+ ['全状态上传', /JSON\.parse\(JSON\.stringify\(state\)\)/]].forEach(([name, re]) => {
+  console.log(name + ':', re.test(engineJs) || re.test(pvpJs) ? '有' : '缺失');
 });
 
 // 手机端布局：左侧可折叠日志、双方资源归属、两格进阶指示器
