@@ -183,17 +183,49 @@ console.log('测试 7：末日幻影被翻牌减持续，退场打敌方牌手�
   assert(s.players[1].leaderHp === 1, '退场造成 11 点伤害，剩 1 血');
 }
 
-console.log('测试 8：IPC 消耗资本类卡牌正常结算');
+console.log('测试 8：IPC 消耗资本类卡牌正常结算，石心审判按 1→2→3 顺序触发');
 {
   const s = makeGame();
   E.FX.gainCapital(s, 0, 10, 'test');
   const hammer = give(s, 0, 'p2_faith_hammer');
   E.playCard(s, 0, hammer.uid);
   assert(s.players[0].capital === 0, '消耗 10 资本');
+
   const trial = put(s, 0, 'p2_stone_trial');
+  for (let i = 0; i < 4; i++) s.players[0].deck.push(E.makeCard('neutral_scout'));
+  const aventurine = give(s, 0, 'aventurine');
+  s.players[0].leaderHp = 10;
+  E.FX.gainDebt(s, 0, 3, 'test');
+  const costBefore = E.effectiveCost(aventurine, 0);
+
+  // 第一段：抽 2 + 护盾 2，不动负债 / 血量 / 手牌费用
   E.FX.gainCapital(s, 0, 3, 'test');
+  const hp1 = s.players[0].leaderHp;
+  const shield1 = s.players[0].shield;
   E.CARD_DEFS.p2_stone_trial.onTurnStart(s, 0, trial);
-  assert(s.players[0].capital === 0, '石心审判消耗 3 资本');
+  assert(s.players[0].capital === 0, '石心审判每回合消耗 3 资本');
+  assert(s.players[0].shield === shield1 + 2, '第 1 段回复 2 护盾');
+  assert(s.players[0].debt === 3, '第 1 段不消负债');
+  assert(s.players[0].leaderHp === hp1, '第 1 段不回血（获得资本本身的回血另行结算）');
+  assert(E.effectiveCost(aventurine, 0) === costBefore, '第 1 段不改手牌费用');
+
+  // 第二段：消 3 负债 + 回 3 血，不再抽牌 / 加护盾
+  const handBefore = s.players[0].hand.length;
+  E.FX.gainCapital(s, 0, 3, 'test');
+  const hp2 = s.players[0].leaderHp;
+  E.CARD_DEFS.p2_stone_trial.onTurnStart(s, 0, trial);
+  assert(s.players[0].debt === 0, '第 2 段消除 3 负债');
+  assert(s.players[0].leaderHp === hp2 + 3, '第 2 段回复 3 血量');
+  assert(s.players[0].hand.length === handBefore, '第 2 段不抽牌');
+  assert(s.players[0].shield === shield1 + 2, '第 2 段不再加护盾');
+
+  // 第三段：手牌石心十人 -1 费，不再抽牌 / 回血 / 消债
+  E.FX.gainCapital(s, 0, 3, 'test');
+  const hp3 = s.players[0].leaderHp;
+  E.CARD_DEFS.p2_stone_trial.onTurnStart(s, 0, trial);
+  assert(E.effectiveCost(aventurine, 0) === costBefore - 1, '第 3 段使石心十人费用 -1');
+  assert(s.players[0].leaderHp === hp3, '第 3 段不再回血');
+  assert(s.players[0].debt === 0, '第 3 段不再消债');
 }
 
 console.log('测试 9：乱破进阶赋予巡海游侠自动进阶');
@@ -206,6 +238,29 @@ console.log('测试 9：乱破进阶赋予巡海游侠自动进阶');
   E.playCard(s, 0, guest.uid);
   assert(s.players[0].field.some(c => c.defId === 'p2_boothill' && c.evolved),
     '打出后立刻自动进阶');
+}
+
+console.log('测试 9b：流萤击杀后单回合 +1 次攻击，回合结束重置');
+{
+  const s = makeGame();
+  const fly = put(s, 0, 'firefly');
+  fly.enteredTurn = -99;
+  fly.canAttack = true;
+  fly.attacksUsedThisTurn = 0;
+  fly.extraAttacks = 0;
+
+  const first = foe(s, 1);
+  E.attack(s, 0, fly.uid, first.uid);
+  assert(fly.extraAttacks === 1 && fly.canAttack === true, '第一次击杀获得当回合 +1 次攻击');
+
+  const second = foe(s, 1);
+  E.attack(s, 0, fly.uid, second.uid);
+  assert(fly.extraAttacks === 1, '同回合再次击杀不叠加');
+  assert(fly.canAttack === false, '两次攻击后本回合次数用尽');
+
+  E.endTurn(s);
+  assert(fly.extraAttacks === 0, '回合结束攻击次数上限重置回 1');
+  assert(fly.fireflyBonusUsed === false, '回合结束重置流萤当回合加攻标记');
 }
 
 console.log('测试 10：黄泉只限制「玩家阵营以外」的持续伤害牌，最多 4 张');

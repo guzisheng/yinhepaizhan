@@ -369,13 +369,15 @@
         });
       },
       onAfterAttack: function (s, p, card, defender, result) {
-        if (defender && !result.targetAlive) {
-          card.extraAttacks = (card.extraAttacks || 0) + 1;
-          card.canAttack = true;
+        // 单回合 +1：同一回合多次击杀也不叠加，回合结束由引擎重置攻击次数
+        if (defender && !result.targetAlive && !card.fireflyBonusUsed) {
+          card.fireflyBonusUsed = true;
+          FX.grantExtraAttack(card, 1);
         }
       },
       onTurnEnd: function (s, p, card) {
         card.health = card.maxHealth;
+        card.fireflyBonusUsed = false;
       }
     },
 

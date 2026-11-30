@@ -2368,6 +2368,8 @@
     for (const card of side.field.slice()) {
       const def = getDef(card);
       if (def.onTurnEnd) def.onTurnEnd(state, player, card);
+      // 「一回合可攻击 N 次」只在该回合有效，回合结束恢复为 1 次
+      card.extraAttacks = 0;
     }
     // 「敌方回合结束时」观察钩子（卡包二·砂金）：对场上的卡牌拥有者触发
     const foe = other(player);

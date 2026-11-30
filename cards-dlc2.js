@@ -886,15 +886,21 @@
     {
       id: 'p2_stone_trial', name: '石心审判', faction: 'ipc', type: 'amulet', cost: 5, duration: 3, usesCapital: true,
       text: '持续三回合。回合开始时，消耗3资本并按顺序触发：抽两张牌并回复2护盾；消除3负债并回复3血量；使手牌中所有石心十人角色费用-1。',
-      onTurnStart: function (s, p) {
+      onTurnStart: function (s, p, card) {
         if (!FX.spendCapital(s, p, 3, 'p2_stone_trial')) return;
-        FX.draw(s, p, 2);
-        FX.gainShield(s, p, 2);
-        FX.reduceDebt(s, p, 3, 'p2_stone_trial');
-        FX.healLeader(s, p, 3);
-        s.players[p].hand.forEach(function (c) {
-          if (def(c).traits && def(c).traits.indexOf('石心十人') >= 0) reduceCost(c, 1);
-        });
+        // 三个回合按 1→2→3 顺序各触发一段，而不是每回合全触发
+        card.trialStep = (card.trialStep || 0) + 1;
+        if (card.trialStep === 1) {
+          FX.draw(s, p, 2);
+          FX.gainShield(s, p, 2);
+        } else if (card.trialStep === 2) {
+          FX.reduceDebt(s, p, 3, 'p2_stone_trial');
+          FX.healLeader(s, p, 3);
+        } else if (card.trialStep === 3) {
+          s.players[p].hand.forEach(function (c) {
+            if (def(c).traits && def(c).traits.indexOf('石心十人') >= 0) reduceCost(c, 1);
+          });
+        }
       }
     },
     {
