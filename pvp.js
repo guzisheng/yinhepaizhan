@@ -132,7 +132,7 @@
     if (room.guest_setup && (!saved || saved.token !== room.guest_token)) {
       throw new Error('房间已满');
     }
-    const token = room.guest_token || saved.token || randomId();
+    const token = room.guest_token || (saved && saved.token) || randomId();
     const updated = await updateRoom(code, {
       guest_token: token,
       guest_setup: setup,

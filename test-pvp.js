@@ -74,6 +74,8 @@ function log(msg) { console.log('  ok - ' + msg); }
   assert(host.seat === 0, '房主坐 0 号位');
   log('创建房间生成 6 位房间号，房主坐 0 号位');
 
+  // 模拟朋友第一次打开这个链接：本地没有任何该房间的缓存。
+  localStorage.removeItem('hsr_pvp_' + host.code);
   const guest = await PvP.joinRoom(host.code, { deck: deck, faction: 'star_train', name: '客人' });
   assert(guest.seat === 1, '加入者坐 1 号位');
   let room = await PvP.getRoom(host.code);
