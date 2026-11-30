@@ -40,6 +40,18 @@ window.CARD_ART = {
   'firefly': 'art/firefly.png',
   'numby': 'art/numby.png',
 
+  // 卡包二：官方角色头像（StarRailRes icon/character/<id>.png）
+  'p2_acheron': 'art/p2_acheron.png',
+  'p2_boothill': 'art/p2_boothill.png',
+  'p2_akaruman': 'art/p2_akaruman.png',
+  'p2_sunday': 'art/p2_sunday.png',
+  'p2_sunday_train': 'art/p2_sunday_train.png',
+  'p2_robin': 'art/p2_robin.png',
+  'p2_gallagher': 'art/p2_gallagher.png',
+  'p2_wangguiren': 'art/p2_wangguiren.png',
+  'p2_guiwaifen': 'art/p2_guiwaifen.png',
+  'p2_qingque': 'art/p2_qingque.png',
+  'p2_huohuo': 'art/p2_huohuo.png',
   // 卡包二：沿用已有官方头像 / 角色切图的卡
   'p2_aventurine': 'art/aventurine.png',
   'p2_ruan_mei_reward': 'art/ruan_mei.png',

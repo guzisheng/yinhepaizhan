@@ -125,8 +125,10 @@ for (const key of Object.keys(manifest)) {
 }
 // 新卡一律使用 PNG 位图，art.js 不允许再引用 SVG
 if (/art\/[^'\s]+\.svg/.test(artJs)) artProblems.push('art.js 仍在引用 SVG 卡图');
-// 卡包二里能用本地已有角色图的卡都要登记
-['p2_aventurine', 'p2_ruan_mei_reward', 'p2_string_sound',
+// 卡包二里能用官方角色图的卡都要登记
+['p2_acheron', 'p2_boothill', 'p2_akaruman', 'p2_sunday', 'p2_sunday_train',
+  'p2_robin', 'p2_gallagher', 'p2_wangguiren', 'p2_guiwaifen', 'p2_qingque',
+  'p2_huohuo', 'p2_aventurine', 'p2_ruan_mei_reward', 'p2_string_sound',
   'p2_mending_moment', 'p2_jade_price'].forEach(function (key) {
   if (artJs.indexOf("'" + key + "'") < 0) artProblems.push(key + ' 未映射卡图');
 });

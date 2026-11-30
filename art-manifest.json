@@ -111,5 +111,17 @@
   "char_titan_xiadie": "1407",
   "aglaea": "1402",
   "silver_wolf_emperor": "1506",
-  "sephira": "1406"
+  "sephira": "1406",
+  "_dlc2Note": "卡包二角色头像沿用 StarRailRes icon/character/<游戏角色id>.png；同一角色的不同卡面共用一张官方头像。米哈伊尔 / 铁尔南 / 钟表小子 / 皮皮西人 / 眠眠未被官方角色索引收录，继续用占位图。",
+  "p2_acheron": "1308",
+  "p2_boothill": "1315",
+  "p2_akaruman": "1317",
+  "p2_sunday": "1313",
+  "p2_sunday_train": "1313",
+  "p2_robin": "1309",
+  "p2_gallagher": "1301",
+  "p2_wangguiren": "1225",
+  "p2_guiwaifen": "1210",
+  "p2_qingque": "1201",
+  "p2_huohuo": "1217"
 }
