@@ -84,7 +84,7 @@
     // 3. 神策将军·景元 + 神君
     // -------------------------------------------------------------------------
     {
-      id: 'jingyuan', name: '神策将军·景元', faction: 'xianzhou', type: 'follower', cost: 4,
+      id: 'jingyuan', name: '神策将军·景元', faction: 'xianzhou', type: 'follower', cost: 5,
       attack: 3, health: 3, traits: ['帝弓七天将', '云上五骁'],
       text: '打出效果：召唤2个云骑军，抽1张卡，使我方所有角色+1/+1。进阶效果：召唤一个「神君」并使其+x/+0，x为协作数的一半（向下取整，不超过9）。',
       onEnterFromHand: function (s, p) {
@@ -147,7 +147,7 @@
     // 5. 天击将军·飞霄 + 飞黄
     // -------------------------------------------------------------------------
     {
-      id: 'feixiao', name: '天击将军·飞霄', faction: 'xianzhou', type: 'follower', cost: 4,
+      id: 'feixiao', name: '天击将军·飞霄', faction: 'xianzhou', type: 'follower', cost: 5,
       attack: 1, health: 4, traits: ['帝弓七天将'], keywords: ['storm'],
       text: '极速。在场时，若我方角色攻击，则协作加1，并使本卡牌+1/+0且受到1点伤害。打出效果：召唤2个云骑军。进阶效果：协作不低于12时召唤一个「飞黄」。',
       onEnterFromHand: function (s, p) { FX.summon(s, p, 'cloudrider', 2); },

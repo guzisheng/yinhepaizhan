@@ -57,7 +57,10 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 ['房间号输入框', /\.pvpbar input\s*\{/],
 ['玩家 ID 角标', /\.idbadge\s*\{/],
 ['牌组预设列表', /\.presetlist\s*\{/],
-['私人房间大厅', /\.lobbyseats\s*\{/]].forEach(([name, re]) => {
+['私人房间大厅', /\.lobbyseats\s*\{/],
+['条件达成金边', /\.card\.condition-ready:not\(\.selected\)/],
+['条件达成微光动画', /@keyframes conditionGlow/],
+['研究进度角标高对比', /\.badge\.research\s*\{[^}]*rgba\(160, 132, 255, \.62\)/]].forEach(([name, re]) => {
   console.log(name + ' 样式:', re.test(html) ? '有' : '缺失');
 });
 

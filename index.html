@@ -496,7 +496,11 @@
   .badge.stagger { background: rgba(96, 210, 220, .3); color: #c9f7ff; }
   .badge.strongstagger { background: rgba(255, 92, 92, .34); color: #ffd0d0; }
   .badge.unattackable { background: rgba(150, 160, 180, .3); color: #dce4f2; }
-  .badge.research { background: rgba(160, 132, 255, .28); color: #ded2ff; }
+  /* 研究进度必须一眼看清：背景从 .28 提到 .62，加亮边框，不再被卡图吃掉 */
+  .badge.research {
+    background: rgba(160, 132, 255, .62); color: #fff;
+    border: 1px solid rgba(190, 170, 255, .85); font-weight: 600;
+  }
   .badge.evolved { background: rgba(240, 200, 110, .3); color: #ffe9b8; }
   .badge.rushonly { background: rgba(116, 227, 165, .26); color: #c8ffe4; }
   .badge.aesthetics { background: rgba(228, 172, 86, .34); color: #ffe3b0; }
@@ -529,6 +533,20 @@
     z-index: 6;
   }
   .card.attack-ready { border-color: rgba(116, 227, 165, .7); }
+  /* 条件已达成：金边 + 缓慢呼吸微光。选中/目标/已选态优先级更高，不抢它们的样式。 */
+  .card.condition-ready:not(.selected):not(.targetable):not(.picked) {
+    border-color: #ffd479;
+    animation: conditionGlow 2.4s ease-in-out infinite;
+  }
+  @keyframes conditionGlow {
+    0%, 100% {
+      box-shadow: 0 0 0 1px rgba(255, 212, 121, .5), 0 0 8px rgba(255, 212, 121, .2);
+    }
+    50% {
+      box-shadow: 0 0 0 2px rgba(255, 212, 121, .85), 0 0 17px rgba(255, 212, 121, .5),
+                  inset 0 0 12px rgba(255, 212, 121, .14);
+    }
+  }
   .card.targetable {
     border-color: #ff6f62;
     box-shadow: 0 0 0 2px rgba(255, 111, 98, .6);

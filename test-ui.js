@@ -1781,6 +1781,24 @@ async function main() {
     delete win.PvP;
   }
 
+  console.log('测试 23：条件达成的金边提示渲染到卡面');
+  {
+    const st = startGameAsPlayerFirst();
+    st.players[0].hand.length = 0;
+    st.players[0].cooperation = 0;
+    st.players[0].hand.push(E.makeCard('yunli'));
+    UI.render();
+    let glow = false;
+    els.hand.walk(el => { if (el._classes && el._classes.has('condition-ready')) glow = true; });
+    assert(!glow, '协作未达标时卡面没有金边');
+
+    st.players[0].cooperation = 8;
+    UI.render();
+    glow = false;
+    els.hand.walk(el => { if (el._classes && el._classes.has('condition-ready')) glow = true; });
+    assert(glow, '协作达标时卡面出现金边微光');
+  }
+
   console.log('\nUI 选择流程测试全部通过（' + passed + ' 项断言）');
 }
 main().catch(e => { console.error(e.message); process.exit(1); });

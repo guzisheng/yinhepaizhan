@@ -86,6 +86,7 @@
     {
       id: 'kafka', name: '恶魔猎手·卡芙卡', faction: 'starhunter', type: 'follower', cost: 3, dot: true,
       attack: 2, health: 2, traits: ['星核猎手'], hunter: true, keywords: ['storm', 'lifesteal'],
+      condition: { foresight: 8 },
       text: '极速。噬血。被翻开时：将一张「言灵」加入手牌。打出效果：为所有敌人附加1层感电，并将一张「言灵」加入手牌。进阶效果：对所有敌人造成1点伤害并结算所有dot；若预见区大于8张，则结算不消耗层数。',
       onReveal: function (s, p) { FX.addToHand(s, p, 'spirit_words', 1); },
       onEnterFromHand: function (s, p) {

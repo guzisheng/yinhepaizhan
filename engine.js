@@ -482,6 +482,67 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // 条件达成提示：UI 用它给卡面画金边微光，免得玩家自己心算研究 / 协作阈值。
+  // 卡牌可以用 condition 显式声明（函数或对象），否则从卡面文字自动解析阈值。
+  // ---------------------------------------------------------------------------
+  function conditionOf(def) {
+    if (!def) return null;
+    if (def.condition !== undefined) return def.condition;
+    if (Object.prototype.hasOwnProperty.call(def, '_conditionParsed')) return def._conditionParsed;
+    const text = def.text || '';
+    let cond = null;
+    let m = text.match(/研究(?:进度)?(?:不小于|不低于|大于等于|不少于|≥|>=)\s*(\d+)/);
+    if (m) cond = Object.assign({}, cond, { research: Number(m[1]) });
+    m = text.match(/研究(?:进度)?大于\s*(\d+)/);
+    if (m) cond = Object.assign({}, cond, { research: Number(m[1]) + 1 });
+    m = text.match(/协作(?:数)?(?:不小于|不低于|不少于|大于等于|≥|>=)\s*(\d+)/);
+    if (m) cond = Object.assign({}, cond, { coop: Number(m[1]) });
+    def._conditionParsed = cond;
+    return cond;
+  }
+
+  /**
+   * 这张牌当前是否已经能吃到额外收益。对象条件里每一条都要满足；
+   * 一条都没有声明时返回 false（没有可提示的门槛）。
+   */
+  function conditionReady(state, player, card) {
+    if (!state || !card || !state.players[player]) return false;
+    const c = conditionOf(getDef(card));
+    if (!c) return false;
+    if (typeof c === 'function') return !!c(state, player, card);
+    const side = state.players[player];
+    let any = false;
+    if (typeof c.research === 'number') {
+      if ((card.research || 0) < c.research) return false;
+      any = true;
+    }
+    if (typeof c.coop === 'number') {
+      if ((side.cooperation || 0) < c.coop) return false;
+      any = true;
+    }
+    if (typeof c.foresight === 'number') {
+      if (side.foresight.length <= c.foresight) return false;
+      any = true;
+    }
+    if (typeof c.leaderHp === 'number') {
+      if (side.leaderHp < c.leaderHp) return false;
+      any = true;
+    }
+    if (typeof c.handSameCost === 'number') {
+      const tally = Object.create(null);
+      side.hand.forEach(function (h) {
+        if (h.uid === card.uid) return;
+        const k = getDef(h).cost || 0;
+        tally[k] = (tally[k] || 0) + 1;
+      });
+      const ok = Object.keys(tally).some(function (k) { return tally[k] >= c.handSameCost; });
+      if (!ok) return false;
+      any = true;
+    }
+    return any;
+  }
+
   function hasGuard(state, player) {
     return state.players[player].field.some(function (c) { return hasKeyword(c, 'guard'); });
   }
@@ -3254,6 +3315,7 @@
     startTurn: startTurn,
     endTurn: endTurn,
     bindState: bindState,
+    conditionReady: conditionReady,
     canPlay: canPlay,
     playCard: playCard,
     describeChoice: describeChoice,

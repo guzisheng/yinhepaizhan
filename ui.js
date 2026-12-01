@@ -126,7 +126,8 @@
         ['开局与调度', '随机先后手：先手抽 4 张、后手抽 5 张。开局可点选要换掉的牌并确认，洗回后重抽同样数量，也可以全部保留。'],
         ['费用', '每回合开始费用上限 +1 并把费用补满，基础上限 10。卡牌效果可以抬高上限，但「只抬上限、不回费」；未用完的费用不保留到下回合。'],
         ['手牌与战场', '手牌上限 9 张，超出的牌会直接进弃牌区；每方场上最多 5 个角色 / 道具。'],
-        ['回合流程', '回合开始 → 抽牌与结算持续效果 → 出牌 / 攻击 / 进阶 → 按空格或点「结束回合」结算回合结束效果并交给对手。']
+        ['回合流程', '回合开始 → 抽牌与结算持续效果 → 出牌 / 攻击 / 进阶 → 按空格或点「结束回合」结算回合结束效果并交给对手。'],
+        ['金色微光', '卡牌出现金色边框并缓慢闪光时，表示它的额外收益条件已经达成（例如研究进度或协作数达标、手牌里有四张原始费用相同的牌）。此时打出就能吃到对应加成，不用自己心算。']
       ]
     },
     {
@@ -1184,6 +1185,13 @@
     if (opts.picked) el.classList.add('picked');
     if (opts.attackReady) el.classList.add('attack-ready');
     if (opts.dimmed) el.classList.add('dimmed');
+    // 条件已达成（研究阈值 / 协作阈值 / 青雀四张同费手牌等）：金边微光，
+    // 不用玩家自己心算。按 uid 找归属方，避免把敌方卡当成我方条件来判。
+    if (state && E.conditionReady && opts.condition !== false) {
+      const loc = E.findCard ? E.findCard(state, card.uid) : null;
+      const owner = loc ? loc.player : PLAYER;
+      if (E.conditionReady(state, owner, card)) el.classList.add('condition-ready');
+    }
 
     const cost = opts.cost !== undefined ? opts.cost : def.cost;
     // 忆质作为唯一费用的牌（如「梦境交织」）：角标显示忆质消耗量并用渐变色区分

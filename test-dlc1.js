@@ -72,7 +72,7 @@ console.log('测试 4：椒丘条件免进阶、灼烧与检索');
 {
   const s = makeGame();
   s.turn = 5; s.players[0].turnsTaken = 5; s.players[0].leaderHp = 20;
-  s.players[0].deck.push(E.makeCard('himeko'));
+  s.players[0].deck.push(E.makeCard('welt_yang'));
   const foe = putEnemy(s, 'neutral_scout');
   const j = give(s, 0, 'jiaqiu');
   E.playCard(s, 0, j.uid);
@@ -81,8 +81,8 @@ console.log('测试 4：椒丘条件免进阶、灼烧与检索');
   assert(E.evolveMode(E.CARD_DEFS.jiaqiu, s, 0, j) === 'free', '血量≥15时进阶免次数');
   s.players[0].evolveLeft = 0;
   E.evolve(s, 0, j.uid);
-  const h = s.players[0].hand.find(x => x.defId === 'himeko');
-  assert(!!h && h.costMod === -1, '进阶检索4费角色并减费1');
+  const h = s.players[0].hand.find(x => x.defId === 'welt_yang');
+  assert(!!h && h.costMod === -1, '进阶检索5费角色并减费1');
 }
 
 console.log('测试 5：貊泽退场召唤无退场版本');

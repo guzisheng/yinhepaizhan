@@ -440,7 +440,7 @@
     },
     {
       id: 'p2_qingque', name: '太卜司“掌门”·青雀', faction: 'xianzhou', type: 'follower', cost: 4,
-      attack: 2, health: 2,
+      attack: 2, health: 2, condition: { handSameCost: 4 },
       text: '打出效果：若手牌中有四张原始费用相同的卡牌（不包括打出的此牌）则自动进阶，随后召唤一个「鱼」并使其进阶。进阶时，将一张「帝恒琼玉」加入手牌。',
       onEnterFromHand: function (s, p, card) {
         const tally = {};

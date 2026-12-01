@@ -200,7 +200,7 @@ console.log('补丁 7：椒丘 / 海瑟音 dot 全体 + 进阶额外一层');
 console.log('补丁 8：飞霄 4/1/4');
 {
   const d = E.CARD_DEFS.feixiao;
-  assert(d.cost === 4 && d.attack === 1 && d.health === 4, '飞霄身材 4/1/4');
+  assert(d.cost === 5 && d.attack === 1 && d.health === 4, '飞霄身材 5/1/4');
 }
 
 console.log('补丁 9：黄泉 0 费打出时进阶获得极速');
@@ -301,6 +301,70 @@ console.log('修复：bindState 同步 uidCounter，避免新卡 uid 撞车导�
   const found = E.findCard(s, melody.uid);
   assert(found && found.card.defId === 'cloud_melody',
     '按 uid 定位到云吟术本体，浮窗显示正确牌效、点击操作正确对象');
+}
+
+console.log('费用改动：飞霄/景元 5 费，椒丘进阶检索 5 费');
+{
+  assert(E.CARD_DEFS.feixiao.cost === 5, '飞霄 5 费');
+  assert(E.CARD_DEFS.jingyuan.cost === 5, '景元 5 费');
+  assert(E.CARD_DEFS.jiaqiu.text.indexOf('5费角色卡') >= 0, '椒丘卡面写「5费角色卡」');
+  const s = makeGame();
+  s.turn = 5; s.players[0].turnsTaken = 5; s.players[0].leaderHp = 20;
+  s.players[0].deck.push(E.makeCard('himeko'));    // 4 费，不应再被抽
+  s.players[0].deck.push(E.makeCard('welt_yang')); // 5 费，应被抽
+  const j = give(s, 0, 'jiaqiu');
+  E.playCard(s, 0, j.uid);
+  s.players[0].evolveLeft = 0;
+  E.evolve(s, 0, j.uid);
+  assert(!s.players[0].hand.some(function (c) { return c.defId === 'himeko'; }),
+    '4 费角色不再被椒丘进阶检索');
+  const w = s.players[0].hand.find(function (c) { return c.defId === 'welt_yang'; });
+  assert(!!w && w.costMod === -1, '5 费角色被检索并减费 1');
+}
+
+console.log('条件提示：研究阈值从卡面文本解析');
+{
+  const s = makeGame();
+  const r = give(s, 0, 'p2_ruan_mei_reward'); // 卡面：研究进度不低于 6
+  assert(E.conditionReady(s, 0, r) === false, '研究进度不足时不提示');
+  r.research = 6;
+  assert(E.conditionReady(s, 0, r) === true, '研究进度达标时提示');
+}
+
+console.log('条件提示：协作阈值');
+{
+  const s = makeGame();
+  const y = give(s, 0, 'yunli'); // 卡面：协作不低于 8
+  assert(E.conditionReady(s, 0, y) === false, '协作不足时不提示');
+  s.players[0].cooperation = 8;
+  assert(E.conditionReady(s, 0, y) === true, '协作达标时提示');
+}
+
+console.log('条件提示：青雀四张同费手牌');
+{
+  const s = makeGame();
+  const q = give(s, 0, 'p2_qingque');
+  assert(E.conditionReady(s, 0, q) === false, '同费手牌不足四张时不提示');
+  for (let i = 0; i < 4; i++) give(s, 0, 'neutral_scout');
+  assert(E.conditionReady(s, 0, q) === true, '四张同费手牌时提示');
+  s.players[0].hand = [q];
+  ['himeko', 'welt_yang', 'yunli', 'jiaqiu'].forEach(function (id) { give(s, 0, id); });
+  assert(E.conditionReady(s, 0, q) === false, '四张不同费用时不提示');
+}
+
+console.log('条件提示：显式 condition（椒丘血量 / 卡芙卡预见区）');
+{
+  const s = makeGame();
+  const j = give(s, 0, 'jiaqiu');
+  s.players[0].leaderHp = 14;
+  assert(E.conditionReady(s, 0, j) === false, '椒丘血量不足 15 不提示');
+  s.players[0].leaderHp = 15;
+  assert(E.conditionReady(s, 0, j) === true, '椒丘血量达到 15 时提示');
+
+  const k = give(s, 0, 'kafka');
+  assert(E.conditionReady(s, 0, k) === false, '卡芙卡预见区不超过 8 时不提示');
+  for (let i = 0; i < 9; i++) s.players[0].foresight.push(E.makeCard('neutral_scout'));
+  assert(E.conditionReady(s, 0, k) === true, '卡芙卡预见区大于 8 时提示');
 }
 
 console.log('改卡补丁专项测试全部通过');
