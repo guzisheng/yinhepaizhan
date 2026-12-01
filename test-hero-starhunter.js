@@ -60,7 +60,7 @@ console.log('测试 2：黑域的帝王——场上有银狼·lv999 时变为 0 
   assert(E.canPlay(s, 0, c.uid) === true, '0 费可以打出');
 }
 
-console.log('测试 3：黑域的帝王——入场让指定银狼消失并清场，每破坏一张+1/+1');
+console.log('测试 3：黑域的帝王——入场让银狼进预见区并清场，每破坏一张对敌方牌手1点');
 {
   const s = setup();
   const wolf = E.makeCard('silver_wolf_999');
@@ -70,34 +70,52 @@ console.log('测试 3：黑域的帝王——入场让指定银狼消失并清�
   const foeA = E.makeCard('neutral_scout');
   s.players[1].field.push(foeA);
   const c = play(s, 0, 'silver_wolf_emperor', wolf.uid);
-  assert(s.players[0].field.indexOf(wolf) < 0, '指定的银狼·lv999 消失');
-  assert(s.players[0].field.indexOf(mate) < 0 && s.players[1].field.indexOf(foeA) < 0, '场上其他牌全部破坏');
-  // 被破坏：mate + foeA = 2 张
-  assert(c.attack === 11 && c.health === 11, '每破坏一张+1/+1（9/9 → 11/11）');
+  assert(s.players[0].field.indexOf(wolf) < 0 &&
+    s.players[0].foresight.indexOf(wolf) >= 0, '指定的银狼·lv999 加入预见区');
+  assert(s.players[0].field.indexOf(mate) < 0 && s.players[1].field.indexOf(foeA) < 0,
+    '场上其他角色/道具牌全部被破坏');
+  // 被破坏：mate + foeA = 2 张，对敌方牌手造成 2 点
+  assert(s.players[1].leaderHp === 18, '每破坏一张对敌方牌手造成 1 点伤害');
+  assert(c.attack === 9 && c.health === 9, '自身身材保持 9/9（不再+1/+1）');
 }
 
-console.log('测试 4：黑域的帝王——效果免疫 / 伤害免疫 / 不可被洗回');
+console.log('测试 4：黑域的帝王——无法被效果消失/破坏/选中，但可以受伤和洗回牌组');
 {
   const s = setup();
   const wolf = E.makeCard('silver_wolf_999');
   s.players[0].field.push(wolf);
   const c = play(s, 0, 'silver_wolf_emperor', wolf.uid);
+  assert(E.CARD_DEFS.silver_wolf_emperor.untargetable === true, '无法被效果选中');
   assert(E.FX.destroy(s, 1, c.uid) === false, '无法被效果破坏');
   assert(E.FX.vanishCard(s, 1, c.uid) === false, '无法被效果消失');
-  assert(E.FX.damage(s, 1, 0, c, 5) === 0, '无法被效果造成伤害');
-  assert(E.FX.shuffleIntoDeck(s, c.uid) === false, '无法被洗回牌库');
-  assert(c.health === 9, '血量没变');
+  assert(E.FX.damage(s, 1, 0, c, 5) === 5 && c.health === 4, '可以被造成伤害（无伤害免疫）');
+  assert(E.FX.shuffleIntoDeck(s, c.uid) === true, '可以被洗回牌组（不再免疫洗回）');
 }
 
-console.log('测试 5：黑域的帝王——退场时给一张银狼·lv999');
+console.log('测试 5：黑域的帝王——回合结束洗回牌组并把预见区银狼召唤上场');
 {
   const s = setup();
-  s.players[0].hand = [];
   const wolf = E.makeCard('silver_wolf_999');
   s.players[0].field.push(wolf);
   const c = play(s, 0, 'silver_wolf_emperor', wolf.uid);
-  E.leaveField(s, 0, c, 'destroyed');
-  assert(s.players[0].hand.some(function (x) { return x.defId === 'silver_wolf_999'; }), '退场把银狼·lv999 加回手牌');
+  assert(s.players[0].foresight.indexOf(wolf) >= 0, '入场后银狼在预见区');
+  s.active = 0;
+  E.endTurn(s);
+  assert(s.players[0].field.indexOf(c) < 0 &&
+    s.players[0].deck.indexOf(c) >= 0, '回合结束帝王洗回牌组');
+  assert(s.players[0].field.indexOf(wolf) >= 0 &&
+    s.players[0].foresight.indexOf(wolf) < 0, '预见区银狼被召唤至场上');
+}
+
+console.log('测试 5b：黑域的帝王——被翻开时从牌组检索银狼·lv999 到手牌');
+{
+  const s = setup();
+  const wolf = E.makeCard('silver_wolf_999');
+  s.players[0].deck.push(wolf);
+  E.CARD_DEFS.silver_wolf_emperor.onReveal(s, 0);
+  assert(s.players[0].hand.indexOf(wolf) >= 0 &&
+    s.players[0].deck.indexOf(wolf) < 0, '银狼从牌组进入手牌（不是凭空生成）');
+  assert(E.CARD_DEFS.silver_wolf_emperor.keywords.indexOf('rush') < 0, '不再带突袭');
 }
 
 console.log('测试 6：繁育的破茧——被翻开时召唤真蛰虫，打出时把手牌流萤变形');

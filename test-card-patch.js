@@ -285,4 +285,22 @@ console.log('补丁 12：诡弈砂金 / 戏浪沙金身材 2/1/3');
   assert(b.cost === 2 && b.attack === 1 && b.health === 3, '戏浪沙金 2/1/3');
 }
 
+console.log('修复：bindState 同步 uidCounter，避免新卡 uid 撞车导致云吟术显示错牌效');
+{
+  const s = makeGame();
+  // 模拟 PvP 覆盖远端状态：某张已有卡的 uid 远大于本地计数器
+  const probe = E.makeCard('neutral_scout');
+  const bigUid = probe.uid + 100000;
+  const existing = give(s, 0, 'neutral_scout');
+  existing.uid = bigUid;
+  E.bindState(s);
+  // 饮月君给出的云吟术应当拿到全新 uid，而不是撞到已有卡
+  const melody = E.makeCard('cloud_melody');
+  assert(melody.uid > bigUid, 'bindState 抬升计数器后，新云吟术 uid 不与远端卡撞车');
+  s.players[0].hand.push(melody);
+  const found = E.findCard(s, melody.uid);
+  assert(found && found.card.defId === 'cloud_melody',
+    '按 uid 定位到云吟术本体，浮窗显示正确牌效、点击操作正确对象');
+}
+
 console.log('改卡补丁专项测试全部通过');

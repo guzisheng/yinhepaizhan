@@ -449,51 +449,59 @@
     // -------------------------------------------------------------------------
 
     // 黑域的帝王：999 费，只有场上站着一张银狼·lv999 时才变成 0 费。
-    // 抗性拉满（效果免疫 / 伤害免疫 / 不被选中 / 不洗回牌库），但 9/9 依旧打得死。
+    // 入场把银狼送进预见区并清场（每破坏一张打敌方牌手 1 点）；
+    // 回合结束时自己洗回牌组，把预见区的银狼召唤上场，形成 0 费循环。
     {
       id: 'silver_wolf_emperor', name: '可能性·黑域的帝王·银狼lv999', faction: 'starhunter', type: 'follower', cost: 999,
       attack: 9, health: 9, traits: ['可能性'], hunter: true,
-      effectProof: true, damageImmune: true, untargetable: true, noShuffle: true,
-      keywords: ['guard', 'rush'],
+      effectProof: true, untargetable: true,
+      keywords: ['guard'],
       costRule: function (state, player) {
         const has = state.players[player].field.some(function (c) { return c.defId === 'silver_wolf_999'; });
         return has ? 0 : 999;
       },
-      text: '可能性。守护。突袭。被翻开时：将一张银狼·lv999加入手牌。无法被效果消失/破坏/选中/造成伤害/洗回牌库/效果无效。场上有银狼·lv999时，变为0费。入场效果：选择一个我方场上的银狼·lv999，使其消失，并使场上其他角色和道具牌全部被破坏，每破坏一张牌+1/+1。退场效果：将一张银狼·lv999加入手牌。',
-      onReveal: function (s, p) { FX.addToHand(s, p, 'silver_wolf_999', 1); },
+      text: '可能性。守护。被翻开时：将牌组中的一张银狼·lv999加入手牌。无法被效果消失/破坏/选中。场上有银狼·lv999时，变为0费。入场效果：选择一个我方场上的银狼·lv999，使其加入预见区，并使场上其他角色和道具牌全部被破坏，每破坏一张角色牌和道具牌，对敌方牌手造成1点伤害。回合结束时洗回牌组并将预见区的一张银狼·lv999召唤至场上。',
+      onReveal: function (s, p) {
+        FX.searchDeckToHand(s, p, function (c) { return c.defId === 'silver_wolf_999'; }, 1);
+      },
       needChoice: function (s, p, card) {
+        const uids = s.players[p].field
+          .filter(function (c) { return c.defId === 'silver_wolf_999'; })
+          .map(function (c) { return c.uid; });
+        // 场上没有银狼（例如花 999 费硬打）时没有合法目标，不强制选择。
+        if (!uids.length) return null;
         return {
           kind: 'target', count: 1,
-          prompt: '黑域的帝王：选择一个我方场上的银狼·lv999（使其消失并清场）',
-          from: function () {
-            return s.players[p].field
-              .filter(function (c) { return c.defId === 'silver_wolf_999'; })
-              .map(function (c) { return c.uid; });
-          }
+          prompt: '黑域的帝王：选择一个我方场上的银狼·lv999（使其加入预见区）',
+          from: function () { return uids; }
         };
       },
       onEnterFromHand: function (s, p, card, targetUid) {
         const loc = find(s, targetUid);
-        // 银狼·lv999 本身带 effectProof，会挡掉一切效果消失；这里它是「被献祭的素材」，
-        // 属于卡面直写的例外，所以直接走 leaveField，不经过 vanishCard 的抗性判定。
-        if (loc && loc.zone === 'field' && loc.player === p) {
-          E.leaveField(s, p, loc.card, 'vanished');
+        // 银狼·lv999 带 effectProof，这里不是「被效果消失/破坏」，而是卡面指定的移动，
+        // 直接送进预见区；传 false 跳过其「被翻开时」能力，保持只是搬运本体。
+        if (loc && loc.zone === 'field' && loc.player === p &&
+            loc.card.defId === 'silver_wolf_999') {
+          FX.addToForesight(s, p, loc.card, false);
         }
-        let gained = 0;
+        let destroyed = 0;
         for (let side = 0; side < 2; side++) {
           for (const c of s.players[side].field.slice()) {
             if (c.uid === card.uid) continue;
-            FX.destroy(s, side, c.uid);
-            gained += 1;
+            if (FX.destroy(s, side, c.uid)) destroyed += 1;
           }
         }
-        if (gained > 0) {
-          card.attack += gained;
-          card.health += gained;
-          card.maxHealth += gained;
-        }
+        if (destroyed > 0) FX.damageEnemyLeader(s, p, destroyed);
       },
-      onExit: function (s, p) { FX.addToHand(s, p, 'silver_wolf_999', 1); }
+      onTurnEnd: function (s, p, card) {
+        // 必须先洗回自己，再把预见区里的银狼召唤上场（帝王不在场时才有 0 费循环）。
+        if (!FX.shuffleIntoDeck(s, card.uid)) return;
+        const side = s.players[p];
+        const idx = side.foresight.findIndex(function (c) { return c.defId === 'silver_wolf_999'; });
+        if (idx < 0 || side.field.length >= 5) return;
+        const wolf = side.foresight.splice(idx, 1)[0];
+        E.enterField(s, p, wolf, false);
+      }
     },
 
     // 繁育的破茧：把手牌里的流萤改写成 10/1/1 的孑遗，再把全场铺成真蛰虫。

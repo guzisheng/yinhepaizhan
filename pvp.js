@@ -157,6 +157,35 @@
     return setup && Array.isArray(setup.deck) ? setup.deck.slice() : new Array(40).fill('neutral_scout');
   }
 
+  /** 更新本人在房间里的准备状态；可顺带提交刚改好的卡组 / ID。 */
+  async function setReady(ready, setup) {
+    if (!cloud || !session.code) throw new Error('尚未进入房间');
+    const room = await getRoom(session.code);
+    if (!room) throw new Error('房间已消失');
+    const key = session.seat === 0 ? 'host_setup' : 'guest_setup';
+    const prev = room[key] || session.setup || {};
+    const extra = setup && typeof setup === 'object' ? setup : {};
+    const next = Object.assign({}, prev, extra, { ready: !!ready });
+    const patch = {};
+    patch[key] = next;
+    patch.version = (room.version || 0) + 1;
+    const updated = await updateRoom(session.code, patch, room.version);
+    if (!updated) throw new Error('准备状态更新失败，请重试');
+    session.setup = next;
+    session.version = updated.version;
+    session.status = updated.status;
+    saveLocal(session.code, session.seat, session.token, next);
+    return next;
+  }
+
+  /** 大厅里点「开始对战」：双方都已准备时立刻建局。 */
+  async function startNow() {
+    if (!session.code) throw new Error('尚未进入房间');
+    const room = await getRoom(session.code);
+    if (!room) throw new Error('房间已消失');
+    return autoStartIfNeeded(room);
+  }
+
   async function commitState(code, state, extraPatch) {
     const room = await getRoom(code);
     if (!room) throw new Error('房间已消失');
@@ -186,6 +215,13 @@
 
     // 双方都能抢开局权，不再依赖房主在线。抢锁用 version 做乐观锁：
     // 只有一个人能把 ready -> starting，同时推进 version，避免两个人各建一份对局。
+    // 先确认两方都已准备再抢锁。检查放在抢锁之后会让未准备的房间被写成 starting，
+    // 之后每一轮轮询都重复抢锁，房间就卡在大厅进不去了。
+    const host = fresh.host_setup || session.setup;
+    const guest = fresh.guest_setup;
+    if (!host || !guest) return false;
+    if (!host.ready || !guest.ready) return false;
+
     if (fresh.status === 'starting') {
       const age = Date.now() - Number(fresh.starting_at || 0);
       if (age >= 0 && age < START_CLAIM_TTL) return false; // 对方正在建局，等它写完
@@ -196,10 +232,6 @@
       version: (fresh.version || 0) + 1
     };
     if (!(await updateRoom(room.code, claim, fresh.version))) return false;
-
-    const host = fresh.host_setup || session.setup;
-    const guest = fresh.guest_setup;
-    if (!host || !guest) return false;
 
     const deckA = setupDeck(host);
     const deckB = setupDeck(guest);
@@ -328,6 +360,8 @@
     ready: !!cloud,
     createRoom: createRoom,
     joinRoom: joinRoom,
+    setReady: setReady,
+    startNow: startNow,
     watch: watch,
     getRoom: getRoom,
     installHooks: installHooks,

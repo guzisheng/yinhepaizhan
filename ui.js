@@ -93,7 +93,7 @@
     effectProof: '效果免疫：不会被效果破坏 / 消失 / 洗回牌库',
     damageReduce: '减伤：受到的伤害减少',
     damageImmune: '伤害免疫：不会受到任何伤害，但依旧会被效果破坏',
-    poison: '死毒：影之诗的「必杀」——交战后无论是否击杀，都效果破坏交战角色（效果免疫可挡）',
+    poison: '死毒：交战后无论是否击杀，都效果破坏交战角色（效果免疫可挡）',
     research: '研究：使用法术时，手牌中其他研究卡各 +1 研究进度；被打出的研究法术按打出前的进度结算',
     unattackable: '无法被攻击：不能成为攻击目标，但仍会被效果选中'
   };
@@ -405,6 +405,139 @@
     } catch (e) {
       return { ok: true, stored: false, problems: [] };
     }
+  }
+
+  // 牌组预设：同一阵营可以存多套，误点「恢复默认」也能一键找回。
+  // 与 writeSavedDeck 的「每阵营当前牌组」分开存，互不覆盖。
+  const PRESET_LS_KEY = 'cosmic_deck_presets_v1';
+  let presetMemory = null;   // null = 还没从 localStorage 读过
+
+  function readPresets() {
+    if (presetMemory) return presetMemory;
+    let list = [];
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(PRESET_LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch (e) { /* 存储不可用或数据损坏：按空列表处理 */ }
+    presetMemory = list.filter(function (p) {
+      return p && typeof p.name === 'string' && factionByKey(p.faction) && Array.isArray(p.ids);
+    });
+    return presetMemory;
+  }
+
+  function writePresets(list) {
+    presetMemory = list;
+    try {
+      if (!window.localStorage) return false;
+      window.localStorage.setItem(PRESET_LS_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /** 把当前牌组另存为预设。编辑器打开时用正在编辑的版本，否则用已保存的版本。 */
+  function savePreset(name) {
+    const faction = factionByKey($('pickA').value);
+    const ids = deckEdit && deckEdit.faction.key === faction.key
+      ? deckEdit.ids.slice() : readSavedDeck(faction);
+    const v = E.validateDeck(ids, faction.faction);
+    if (!v.ok) return { ok: false, problems: v.problems, stored: false };
+    const list = readPresets().slice();
+    const base = String(name || '').trim() ||
+      faction.name + ' ' + (list.filter(function (p) { return p.faction === faction.key; }).length + 1);
+    let finalName = base, n = 2;
+    while (list.some(function (p) { return p.name === finalName; })) finalName = base + ' ' + (n++);
+    list.push({
+      id: 'p' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+      name: finalName, faction: faction.key,
+      ids: ids.slice(), at: Date.now()
+    });
+    return { ok: true, stored: writePresets(list), name: finalName };
+  }
+
+  function loadPreset(pid) {
+    const p = readPresets().filter(function (x) { return x.id === pid; })[0];
+    if (!p) return false;
+    const faction = factionByKey(p.faction);
+    if (!E.validateDeck(p.ids, faction.faction).ok) return false;
+    $('pickA').value = faction.key;
+    writeSavedDeck(faction, p.ids);
+    myDeckShuffled = null;
+    updateDeckSummary();
+    renderFactionInfo();
+    return true;
+  }
+
+  function deletePreset(pid) {
+    writePresets(readPresets().filter(function (x) { return x.id !== pid; }));
+  }
+
+  function renderPresetList() {
+    const box = $('presetList');
+    if (!box) return;
+    const list = readPresets();
+    if ($('presetCount')) $('presetCount').textContent = list.length + ' 套';
+    box.innerHTML = '';
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'presetempty';
+      empty.textContent = '还没有预设。编辑好牌组后点「保存当前牌组」。';
+      box.appendChild(empty);
+      return;
+    }
+    list.forEach(function (p) {
+      const faction = factionByKey(p.faction);
+      const valid = E.validateDeck(p.ids, faction.faction).ok;
+      const row = document.createElement('div');
+      row.className = 'presetitem';
+      const info = document.createElement('div');
+      info.className = 'pinfo';
+      const name = document.createElement('div');
+      name.className = 'pname';
+      name.textContent = p.name;
+      const meta = document.createElement('div');
+      meta.className = 'pmeta' + (valid ? '' : ' bad');
+      meta.textContent = faction.name + ' · ' + p.ids.length + ' 张' + (valid ? '' : ' · 牌组不合法');
+      info.appendChild(name);
+      info.appendChild(meta);
+      const acts = document.createElement('div');
+      acts.className = 'pacts';
+      const load = document.createElement('button');
+      load.className = 'btn primary';
+      load.textContent = '载入';
+      load.onclick = function (e) {
+        e.stopPropagation();
+        if (loadPreset(p.id)) { toast('已载入预设：' + p.name); closePresets(); }
+        else toast('预设牌组不合法，无法载入');
+      };
+      const del = document.createElement('button');
+      del.className = 'btn danger';
+      del.textContent = '删除';
+      del.onclick = function (e) {
+        e.stopPropagation();
+        deletePreset(p.id);
+        renderPresetList();
+        toast('预设已删除');
+      };
+      acts.appendChild(load);
+      acts.appendChild(del);
+      row.appendChild(info);
+      row.appendChild(acts);
+      box.appendChild(row);
+    });
+  }
+
+  let presetOpen = false;
+  function openPresets() {
+    renderPresetList();
+    presetOpen = true;
+    $('presetOverlay').classList.remove('hidden');
+  }
+  function closePresets() {
+    presetOpen = false;
+    $('presetOverlay').classList.add('hidden');
   }
 
   // 编辑器底部的就地错误提示（比屏幕下方的 toast 更容易被看到）
@@ -933,6 +1066,7 @@
 
   function startGame() {
     pvpMode = false;
+    closeLobby();
     setRoomBadge('');
     if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
     const mine = FACTIONS.filter(function (f) { return f.key === $('pickA').value; })[0];
@@ -3536,6 +3670,37 @@
     if (el) el.textContent = text;
   }
 
+  // 玩家 ID：本机首次生成一个固定短码，好友在私人房间里靠它确认是不是本人。
+  // 昵称可随时改，ID 不变——换名字也不会让朋友认错人。
+  const PLAYER_ID_KEY = 'cosmic_player_id_v1';
+  const PLAYER_NAME_KEY = 'cosmic_player_name_v1';
+  function myPlayerId() {
+    let id = '';
+    try { id = (window.localStorage && window.localStorage.getItem(PLAYER_ID_KEY)) || ''; } catch (e) {}
+    if (!id) {
+      id = ('000000' + Math.random().toString(36).slice(2, 8)).slice(-6).toUpperCase();
+      try { if (window.localStorage) window.localStorage.setItem(PLAYER_ID_KEY, id); } catch (e) {}
+    }
+    return id;
+  }
+  function myPlayerName() {
+    let name = '';
+    try { name = (window.localStorage && window.localStorage.getItem(PLAYER_NAME_KEY)) || ''; } catch (e) {}
+    return name || ('玩家' + myPlayerId().slice(0, 4));
+  }
+  function setMyPlayerName(name) {
+    name = String(name || '').trim().slice(0, 12);
+    try { if (window.localStorage) window.localStorage.setItem(PLAYER_NAME_KEY, name); } catch (e) {}
+    updatePlayerIdBadge();
+  }
+  function updatePlayerIdBadge() {
+    const el = $('playerIdBadge');
+    if (!el) return;
+    const id = myPlayerId();
+    el.textContent = myPlayerName() + ' · ' + id;
+    el.title = '我的玩家 ID：' + id + '（好友可在私人房间里核对）';
+  }
+
   // 战斗顶栏显示房间号，联机时可见，点一下复制给朋友。
   let currentRoomCode = '';
   function setRoomBadge(code) {
@@ -3570,10 +3735,128 @@
     const f = currentFaction();
     const deck = readSavedDeck(f).slice();
     if (myDeckShuffled && myDeckShuffled.length === deck.length) {
-      return { deck: myDeckShuffled.slice(), faction: f.faction, factionKey: f.key, name: f.name };
+      return {
+        deck: myDeckShuffled.slice(), faction: f.faction, factionKey: f.key,
+        name: myPlayerName(), playerId: myPlayerId(), ready: false
+      };
     }
     E.shuffleArray(deck);
-    return { deck: deck, faction: f.faction, factionKey: f.key, name: f.name };
+    return {
+      deck: deck, faction: f.faction, factionKey: f.key,
+      name: myPlayerName(), playerId: myPlayerId(), ready: false
+    };
+  }
+
+  // 私人房间大厅：双方 ID / 卡组可见，双方都准备后才进战斗。
+  let lobbyRoomCode = '';
+  let lobbyOpen = false;
+
+  function renderLobbyPresetOptions() {
+    const sel = $('lobbyPreset');
+    if (!sel) return;
+    sel.innerHTML = '';
+    sel.appendChild(new Option('不使用预设', '', false, true));
+    readPresets().forEach(function (p) {
+      sel.appendChild(new Option(p.name + '（' + factionByKey(p.faction).name + '）', p.id));
+    });
+  }
+
+  async function refreshLobby(room) {
+    if (!lobbyOpen) return;
+    if (!room && lobbyRoomCode) {
+      try { room = await window.PvP.getRoom(lobbyRoomCode); } catch (e) { return; }
+    }
+    if (!room) return;
+    if ($('lobbyRoomCode')) $('lobbyRoomCode').textContent = room.code;
+    const mine = window.PvP.mySeat();
+    const setups = [room.host_setup, room.guest_setup];
+    const fallback = [room.host_name, room.guest_name];
+    for (let i = 0; i < 2; i++) {
+      const box = $('lobbySeat' + i);
+      if (!box) continue;
+      const parts = box.children;
+      box.classList.toggle('me', i === mine);
+      const setup = setups[i];
+      if (!setup) {
+        parts[0].textContent = i === 0 ? '房主' : '客人';
+        parts[1].textContent = '等待加入';
+        parts[2].textContent = '—';
+        parts[3].textContent = '等待加入';
+        parts[3].classList.remove('on');
+        continue;
+      }
+      parts[0].textContent = setup.name || fallback[i] || (i === 0 ? '房主' : '客人');
+      parts[1].textContent = 'ID ' + (setup.playerId || '—');
+      parts[2].textContent = factionByKey(setup.factionKey).name + ' · ' +
+        (Array.isArray(setup.deck) ? setup.deck.length : 0) + ' 张';
+      parts[3].textContent = setup.ready ? '已准备 ✓' : '未准备';
+      parts[3].classList.toggle('on', !!setup.ready);
+    }
+    const bothReady = !!(setups[0] && setups[1] && setups[0].ready && setups[1].ready);
+    if ($('lobbyStatus')) $('lobbyStatus').textContent = bothReady
+      ? '双方已准备' : (setups[1] ? '等待准备' : '等待玩家加入');
+    if ($('lobbyReadyBtn')) $('lobbyReadyBtn').textContent =
+      (setups[mine] && setups[mine].ready) ? '取消准备' : '准备';
+    if ($('lobbyStartBtn')) $('lobbyStartBtn').disabled = !bothReady;
+  }
+
+  function openLobby(room) {
+    lobbyRoomCode = room.code;
+    lobbyOpen = true;
+    $('roomOverlay').classList.remove('hidden');
+    const fs = $('lobbyFaction');
+    if (fs) {
+      fs.innerHTML = '';
+      FACTIONS.forEach(function (f) {
+        fs.appendChild(new Option(f.name, f.key, false, f.key === $('pickA').value));
+      });
+    }
+    renderLobbyPresetOptions();
+    refreshLobby(room);
+  }
+
+  function closeLobby() {
+    lobbyOpen = false;
+    if ($('roomOverlay')) $('roomOverlay').classList.add('hidden');
+  }
+
+  async function lobbyToggleReady() {
+    if (!window.PvP || !lobbyOpen) return;
+    try {
+      const room = await window.PvP.getRoom(lobbyRoomCode);
+      const mine = window.PvP.mySeat();
+      const setup = (mine === 0 ? room.host_setup : room.guest_setup) || {};
+      await window.PvP.setReady(!setup.ready, pvpSetup());
+      await refreshLobby();
+    } catch (e) { toast((e && e.message) || '准备失败'); }
+  }
+
+  async function lobbyStart() {
+    if (!window.PvP || !lobbyOpen) return;
+    try {
+      const started = await window.PvP.startNow();
+      if (!started) toast('需要双方都准备并选择卡组');
+      else closeLobby();
+    } catch (e) { toast((e && e.message) || '开始对战失败'); }
+  }
+
+  async function lobbyChangeFaction() {
+    if (!lobbyOpen) return;
+    $('pickA').value = $('lobbyFaction').value;
+    updateDeckSummary();
+    renderFactionInfo();
+    myDeckShuffled = null;
+    // 卡组换了，之前的准备作废，避免拿旧卡组开局。
+    try { await window.PvP.setReady(false, pvpSetup()); await refreshLobby(); } catch (e) {}
+  }
+
+  async function lobbyChangePreset() {
+    if (!lobbyOpen) return;
+    const pid = $('lobbyPreset').value;
+    if (!pid) return;
+    if (!loadPreset(pid)) { toast('预设载入失败'); return; }
+    myDeckShuffled = null;
+    try { await window.PvP.setReady(false, pvpSetup()); await refreshLobby(); } catch (e) {}
   }
 
   function applyRemoteState(remote) {
@@ -3600,6 +3883,7 @@
     setRoomBadge(room.code);
     $('startOverlay').classList.add('hidden');
     $('resultOverlay').classList.add('hidden');
+    openLobby(room);
     pvpStatus('房间 ' + room.code + ' · 等待对手加入…');
 
     window.PvP.installHooks(function (s) {
@@ -3610,12 +3894,14 @@
 
     window.PvP.watch(room.code, {
       onStatus: function (r) {
+        refreshLobby(r);
         if (r.status === 'waiting') pvpStatus('房间 ' + room.code + ' · 等待朋友加入');
-        else if (r.status === 'ready') pvpStatus('房间 ' + room.code + ' · 对手已加入，正在开局');
+        else if (r.status === 'ready') pvpStatus('房间 ' + room.code + ' · 双方准备后可开始');
         else if (r.status === 'starting') pvpStatus('房间 ' + room.code + ' · 双方已加入，正在开局…');
         else if (r.status === 'playing') pvpStatus('房间 ' + room.code + ' · 联机对战中');
       },
       onState: function (remote) {
+        closeLobby();
         applyRemoteState(remote);
         pvpStatus('房间 ' + room.code + ' · 联机对战中');
       },
@@ -3668,6 +3954,36 @@
       e.stopPropagation();
       startPvpJoin();
     };
+    if ($('lobbyReadyBtn')) $('lobbyReadyBtn').onclick = function (e) {
+      e.stopPropagation(); lobbyToggleReady();
+    };
+    if ($('lobbyStartBtn')) $('lobbyStartBtn').onclick = function (e) {
+      e.stopPropagation(); lobbyStart();
+    };
+    if ($('lobbyCopyBtn')) $('lobbyCopyBtn').onclick = function (e) {
+      e.stopPropagation(); copyRoomCode();
+    };
+    if ($('lobbyFaction')) $('lobbyFaction').addEventListener('change', lobbyChangeFaction);
+    if ($('lobbyPreset')) $('lobbyPreset').addEventListener('change', lobbyChangePreset);
+    if ($('lobbyEditDeck')) $('lobbyEditDeck').onclick = function (e) {
+      e.stopPropagation(); openDeckEditor();
+    };
+    if ($('lobbyLeaveBtn')) $('lobbyLeaveBtn').onclick = function (e) {
+      e.stopPropagation();
+      if (window.PvP) window.PvP.stop();
+      pvpMode = false;
+      closeLobby();
+      setRoomBadge('');
+      $('startOverlay').classList.remove('hidden');
+      pvpStatus('联机对战：使用当前我方阵营与牌组');
+    };
+    if ($('playerNameInput')) {
+      $('playerNameInput').value = myPlayerName();
+      $('playerNameInput').addEventListener('change', function () {
+        setMyPlayerName($('playerNameInput').value);
+      });
+    }
+    updatePlayerIdBadge();
     // 竖屏挡板：横过来就自动消失，也允许玩家坚持竖屏（记在本次会话里）
     if ($('rotateSkip')) {
       $('rotateSkip').onclick = function (e) {
@@ -3683,6 +3999,29 @@
       });
     }
     if ($('mulliganDoneBtn')) $('mulliganDoneBtn').onclick = finishMulligan;
+    if ($('presetBtn')) $('presetBtn').onclick = function (e) {
+      e.stopPropagation();
+      openPresets();
+    };
+    if ($('presetCloseBtn')) $('presetCloseBtn').onclick = function (e) {
+      e.stopPropagation();
+      closePresets();
+    };
+    if ($('presetSaveBtn')) $('presetSaveBtn').onclick = function (e) {
+      e.stopPropagation();
+      const res = savePreset($('presetNameInput').value);
+      if (!res.ok) { toast('牌组不合法，无法存为预设'); return; }
+      $('presetNameInput').value = '';
+      renderPresetList();
+      toast(res.stored ? '已存为预设：' + res.name : '已存为预设（仅限本次会话）：' + res.name);
+    };
+    if ($('deckSavePreset')) $('deckSavePreset').onclick = function (e) {
+      e.stopPropagation();
+      if (!deckEdit) return;
+      const res = savePreset('');
+      if (!res.ok) { deckError('牌组不合法，无法存为预设'); return; }
+      toast('已存为预设：' + res.name);
+    };
     $('editDeckBtn').onclick = function (e) {
       e.stopPropagation();
       openDeckEditor();
@@ -3694,6 +4033,7 @@
     $('deckDone').onclick = function (e) {
       e.stopPropagation();
       closeDeckEditor(true);
+      if (lobbyOpen) refreshLobby();
     };
     $('deckReset').onclick = function (e) {
       e.stopPropagation();
@@ -3782,6 +4122,7 @@
       if (e.key === 'Escape') {
         // Esc 逐层退出：先关弹窗，再退选择流程，最后退选中/攻击状态
         if (playRevealCb) { closePlayReveal(); return; }
+        if (presetOpen) { closePresets(); return; }
         if (rulesOpen) { closeRules(); return; }
         if (abilityOpen) { closeAbility(); return; }
         if (cardPopOpen()) { hideCardPop(); return; }
@@ -3817,6 +4158,9 @@
     $('cardPopClose').addEventListener('click', function (e) { e.stopPropagation(); hideCardPop(); });
     $('infoOverlay').addEventListener('click', function (e) {
       if (e.target === $('infoOverlay')) closeCardInfo();
+    });
+    if ($('presetOverlay')) $('presetOverlay').addEventListener('click', function (e) {
+      if (e.target === $('presetOverlay')) closePresets();
     });
     // 弹窗内部的点击不要冒泡出去，否则会被全局「点空白取消选中」的逻辑吃掉
     $('infoDialog').addEventListener('click', function (e) { e.stopPropagation(); });
@@ -4404,6 +4748,16 @@
     openDefInfo: openDefInfo,
     deckShuffled: function () { return myDeckShuffled; },
     deckPreview: function () { return deckPreviewId; },
+    presets: function () { return readPresets().slice(); },
+    savePreset: savePreset,
+    loadPreset: loadPreset,
+    deletePreset: deletePreset,
+    openPresets: openPresets,
+    myPlayerId: myPlayerId,
+    myPlayerName: myPlayerName,
+    setMyPlayerName: setMyPlayerName,
+    openLobby: openLobby,
+    refreshLobby: refreshLobby,
     updateRotateGate: updateRotateGate,
     fxHistory: function () { return fxHistory.slice(); },
     clearFx: function () { fxHistory = []; }

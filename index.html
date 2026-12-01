@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
-<title>星穹铁道 · 卡牌对战</title>
+<title>银河牌战</title>
 <style>
   :root {
     --bg-0: #05070e;
@@ -57,6 +57,13 @@
   }
   .roombadge.on { display: inline-flex; }
   .roombadge:hover { border-color: var(--gold); }
+  .idbadge {
+    display: inline-flex; align-items: center;
+    color: #9ecbff; user-select: all;
+    border: 1px solid rgba(110, 190, 255, .35); border-radius: 12px;
+    padding: 1px 9px; white-space: nowrap;
+    max-width: 190px; overflow: hidden; text-overflow: ellipsis;
+  }
 
   .btn {
     font: inherit; font-size: 12px;
@@ -80,7 +87,31 @@
     border: 1px solid var(--line-2); border-radius: 6px;
     letter-spacing: 2px; text-align: center;
   }
+  .pvpbar input.nameinput { width: 118px; letter-spacing: 0; text-align: left; }
   .pvpstatus { font-size: 11px; color: var(--gold); flex: 1; min-width: 120px; }
+
+  /* ---------- 私人房间大厅 ---------- */
+  .roomdialog { width: min(680px, 95vw); max-height: 90vh; display: flex; flex-direction: column; }
+  .roomcode { color: var(--gold); letter-spacing: 3px; font-variant-numeric: tabular-nums; }
+  .lobbyseats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .lobbyseat {
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    background: rgba(10, 16, 28, .6);
+  }
+  .lobbyseat.me { border-color: rgba(127, 178, 245, .65); }
+  .lobbyseat .seatname { font-size: 15px; color: var(--text); font-weight: 500; }
+  .lobbyseat .seatid { font-size: 11px; color: #9ecbff; margin-top: 3px; word-break: break-all; }
+  .lobbyseat .seatdeck { font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .lobbyseat .seatready { font-size: 11px; margin-top: 6px; color: #ffd166; }
+  .lobbyseat .seatready.on { color: #9ff0c4; }
+  .lobbymy { margin-bottom: 12px; }
+  .lobbymy label { display: block; font-size: 11px; color: var(--dim); margin-bottom: 5px; }
+  .lobbyrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .lobbyrow select {
+    font: inherit; font-size: 12px; padding: 5px 8px; max-width: 190px;
+    color: var(--text); background: rgba(6, 10, 20, .8);
+    border: 1px solid var(--line-2); border-radius: 6px;
+  }
 
   .stage {
     flex: 1;
@@ -852,6 +883,29 @@
   .deckline .decksub { font-size: 11.5px; color: var(--dim); margin-top: 3px; }
   .deckline .deckbtns { display: flex; gap: 8px; flex-shrink: 0; }
   .deckline .btn { font-size: 12px; padding: 6px 14px; }
+
+  /* ---------- 牌组预设 ---------- */
+  .presetdialog { width: min(620px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+  .presetnew { display: flex; gap: 8px; margin-bottom: 10px; }
+  .presetnew input {
+    flex: 1; min-width: 0; padding: 7px 10px;
+    background: rgba(0, 0, 0, .35); border: 1px solid var(--line);
+    border-radius: 7px; color: var(--text); font-size: 12px;
+  }
+  .presetnew .btn { flex-shrink: 0; font-size: 12px; padding: 6px 12px; }
+  .presetlist { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+  .presetitem {
+    display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 11px; background: rgba(10, 16, 28, .6);
+  }
+  .presetitem .pinfo { flex: 1; min-width: 0; }
+  .presetitem .pname { font-size: 13px; color: var(--gold); font-weight: 500; word-break: break-all; }
+  .presetitem .pmeta { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .presetitem .pmeta.bad { color: #ffb7ac; }
+  .presetitem .pacts { display: flex; gap: 6px; flex-shrink: 0; }
+  .presetitem .btn { font-size: 11px; padding: 5px 10px; }
+  .presetempty { font-size: 12px; color: var(--dim); text-align: center; padding: 22px 8px; }
 
   /* ---------- 牌组编辑器 ---------- */
   .deckdialog { width: min(1040px, 95vw); max-height: 92vh; display: flex; flex-direction: column; }
@@ -1888,6 +1942,13 @@
     .deckdialog .actions .btn { flex: 1 1 auto; min-height: 38px; font-size: 12px; }
     .deckerr { flex: 1 1 100%; max-width: 100%; margin-bottom: 2px; }
 
+    /* 牌组预设 / 私人房间 */
+    .presetdialog, .roomdialog { width: 100%; max-height: none; padding: 12px 10px; }
+    .presetitem .btn, .roomdialog .actions .btn { min-height: 38px; }
+    .lobbyseats { grid-template-columns: 1fr; }
+    .lobbyseat { padding: 9px 10px; }
+    .lobbyrow select { max-width: none; flex: 1 1 140px; }
+
     /* 卡牌详情 */
     .infodialog {
       margin: auto; padding: 14px 12px; max-height: none; gap: 14px;
@@ -2067,8 +2128,9 @@
   <div class="stage-col">
 
     <div class="topline">
-      <span class="brand">星穹铁道 · <b>卡牌对战</b></span>
+      <span class="brand"><b>银河牌战</b></span>
       <span class="roombadge" id="roomBadge" title="点击复制房间号"></span>
+      <span class="idbadge" id="playerIdBadge" title="我的玩家 ID（好友可在私人房间里核对）"></span>
       <span class="turn" id="turnBadge">—</span>
       <span class="spacer"></span>
       <button class="btn" id="restartBtn">重开</button>
@@ -2224,8 +2286,8 @@
 
 <div class="overlay" id="startOverlay">
   <div class="dialog">
-    <h1>星穹铁道 · <span>卡牌对战</span></h1>
-    <p class="sub">影之诗基底：20 血、40 张卡组、每回合能量 +1、场上 5 格、全局 2 点进阶。<br>随机先后手，开局可调度手牌，对手由 AI 操控。</p>
+    <h1><span>银河牌战</span></h1>
+    <p class="sub">20 血、40 张卡组、每回合能量 +1、场上 5 格、全局 2 点进阶。<br>随机先后手，开局可调度手牌；可挑战 AI，也可创建私人房间和朋友对战。</p>
     <div class="picker">
       <div class="pickcard">
         <label>我方阵营</label>
@@ -2244,6 +2306,7 @@
         <div class="decksub" id="deckCurve">—</div>
       </div>
       <div class="deckbtns">
+        <button class="btn" id="presetBtn">牌组预设</button>
         <button class="btn" id="editDeckBtn">编辑牌组</button>
         <button class="btn" id="shuffleBtn">洗切牌组</button>
       </div>
@@ -2254,10 +2317,50 @@
       <button class="btn primary" id="startBtn">开始对战</button>
     </div>
     <div class="pvpbar">
+      <input class="nameinput" id="playerNameInput" maxlength="12" placeholder="我的ID名" title="好友在私人房间里看到的名字">
       <button class="btn" id="pvpCreateBtn">创建房间</button>
       <input id="pvpCodeInput" maxlength="6" placeholder="房间号" inputmode="numeric">
       <button class="btn" id="pvpJoinBtn">加入房间</button>
       <span class="pvpstatus" id="pvpStatus">联机对战：使用当前我方阵营与牌组</span>
+    </div>
+  </div>
+</div>
+
+<!-- 私人房间大厅：双方都能看到对方 ID 与卡组，两方都准备后才开局 -->
+<div class="overlay hidden" id="roomOverlay">
+  <div class="dialog roomdialog">
+    <div class="deckhead">
+      <h2>私人房间 <span class="roomcode" id="lobbyRoomCode">------</span></h2>
+      <div class="deckcount" id="lobbyStatus">等待玩家</div>
+    </div>
+    <p class="deckhint">把房间号发给朋友。确认双方 ID 无误、各自选好卡组并点「准备」后即可开始。</p>
+    <div class="lobbyseats">
+      <div class="lobbyseat" id="lobbySeat0">
+        <div class="seatname">房主</div>
+        <div class="seatid">—</div>
+        <div class="seatdeck">—</div>
+        <div class="seatready">等待加入</div>
+      </div>
+      <div class="lobbyseat" id="lobbySeat1">
+        <div class="seatname">客人</div>
+        <div class="seatid">—</div>
+        <div class="seatdeck">—</div>
+        <div class="seatready">等待加入</div>
+      </div>
+    </div>
+    <div class="lobbymy">
+      <label>我的卡组（改完记得重新点「准备」）</label>
+      <div class="lobbyrow">
+        <select id="lobbyFaction"></select>
+        <select id="lobbyPreset"></select>
+        <button class="btn" id="lobbyEditDeck">编辑牌组</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="lobbyCopyBtn">复制房间号</button>
+      <button class="btn" id="lobbyReadyBtn">准备</button>
+      <button class="btn primary" id="lobbyStartBtn">开始对战</button>
+      <button class="btn danger" id="lobbyLeaveBtn">退出房间</button>
     </div>
   </div>
 </div>
@@ -2308,9 +2411,29 @@
     </div>
     <div class="actions">
       <div class="deckerr" id="deckErr"></div>
+      <button class="btn" id="deckSavePreset">存为预设</button>
       <button class="btn" id="deckReset">恢复默认</button>
       <button class="btn danger" id="deckClear">全部清空</button>
       <button class="btn primary" id="deckDone">保存并关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 牌组预设：按阵营保存多套牌组，误点恢复默认也能一键找回 -->
+<div class="overlay hidden" id="presetOverlay">
+  <div class="dialog presetdialog">
+    <div class="deckhead">
+      <h2>牌组预设</h2>
+      <div class="deckcount" id="presetCount">0 套</div>
+    </div>
+    <p class="deckhint">把当前我方阵营的牌组另存为预设，随时一键载入。预设保存在本机浏览器里。</p>
+    <div class="presetnew">
+      <input id="presetNameInput" maxlength="16" placeholder="预设名称，留空则用阵营名">
+      <button class="btn primary" id="presetSaveBtn">保存当前牌组</button>
+    </div>
+    <div class="presetlist" id="presetList"></div>
+    <div class="actions">
+      <button class="btn" id="presetCloseBtn">关闭</button>
     </div>
   </div>
 </div>
@@ -2319,7 +2442,7 @@
 <div class="overlay hidden" id="rulesOverlay">
   <div class="dialog rulesdialog">
     <h2>术语目录与规则介绍</h2>
-    <p class="sub">影之诗基底的卡牌对战：先看基础流程，再按目录查关键词与阵营资源。</p>
+    <p class="sub">银河牌战的规则：先看基础流程，再按目录查关键词与阵营资源。</p>
     <div class="ruletabs" id="ruleTabs"></div>
     <div class="rulebody" id="ruleBody"></div>
     <div class="actions">

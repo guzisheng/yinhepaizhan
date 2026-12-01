@@ -54,7 +54,10 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 ['黄泉额外构筑栏', /\.extrapool\s*\{/],
 ['额外构筑栏标题', /\.extratitle\s*\{/],
 ['房间对战控制条', /\.pvpbar\s*\{/],
-['房间号输入框', /\.pvpbar input\s*\{/]].forEach(([name, re]) => {
+['房间号输入框', /\.pvpbar input\s*\{/],
+['玩家 ID 角标', /\.idbadge\s*\{/],
+['牌组预设列表', /\.presetlist\s*\{/],
+['私人房间大厅', /\.lobbyseats\s*\{/]].forEach(([name, re]) => {
   console.log(name + ' 样式:', re.test(html) ? '有' : '缺失');
 });
 
@@ -66,7 +69,12 @@ console.log(missing.length ? '缺失: ' + missing.join(', ') : '全部 id 都能
 });
 ['enemyDeckZone', 'allyDeckZone', 'enemyGraveZone', 'allyGraveZone',
  'enemyDeckNum', 'allyDeckNum', 'enemyGraveNum', 'allyGraveNum',
- 'pvpCreateBtn', 'pvpCodeInput', 'pvpJoinBtn', 'pvpStatus', 'roomBadge'].forEach(id => {
+ 'pvpCreateBtn', 'pvpCodeInput', 'pvpJoinBtn', 'pvpStatus', 'roomBadge',
+ 'playerIdBadge', 'playerNameInput',
+ 'presetBtn', 'presetOverlay', 'presetList', 'presetNameInput', 'presetSaveBtn',
+ 'deckSavePreset',
+ 'roomOverlay', 'lobbyRoomCode', 'lobbySeat0', 'lobbySeat1', 'lobbyFaction',
+ 'lobbyPreset', 'lobbyReadyBtn', 'lobbyStartBtn', 'lobbyLeaveBtn'].forEach(id => {
   console.log('#' + id + ':', htmlIds.has(id) ? '有' : '缺失');
 });
 

@@ -1717,6 +1717,70 @@ async function main() {
     delete win.PvP;
   }
 
+  console.log('测试 21：牌组预设——保存 / 载入 / 删除');
+  {
+    els.pickA.value = 'scholar';
+    els.presetNameInput.value = '我的学者套';
+    els.presetSaveBtn.dispatch('click');
+    const list = UI.presets();
+    assert(list.length === 1 && list[0].name === '我的学者套', '保存当前牌组为预设');
+    assert(list[0].faction === 'scholar' && list[0].ids.length === 40,
+      '预设记录阵营与完整 40 张牌组');
+    assert(!!lsStore['cosmic_deck_presets_v1'], '预设写入 localStorage（刷新后仍在）');
+
+    els.pickA.value = 'train';
+    assert(UI.loadPreset(list[0].id) === true, '载入预设成功');
+    assert(els.pickA.value === 'scholar', '载入预设会切回该预设的阵营');
+
+    // 编辑器里也能直接存为预设
+    els.editDeckBtn.dispatch('click');
+    els.deckSavePreset.dispatch('click');
+    assert(UI.presets().length === 2, '牌组编辑器里可直接存为预设');
+
+    UI.deletePreset(list[0].id);
+    assert(UI.presets().length === 1 && UI.presets()[0].name !== '我的学者套', '删除预设生效');
+    els.deckDone.dispatch('click');
+  }
+
+  console.log('测试 22：私人房间大厅与玩家 ID');
+  {
+    const id = UI.myPlayerId();
+    assert(/^[A-Z0-9]{6}$/.test(id), '本机玩家 ID 是 6 位固定短码');
+    assert(id === UI.myPlayerId(), '玩家 ID 保持稳定');
+    UI.setMyPlayerName('阿星');
+    assert(UI.myPlayerName() === '阿星', '昵称可自定义');
+    assert(els.playerIdBadge.textContent.indexOf('阿星') >= 0 &&
+      els.playerIdBadge.textContent.indexOf(id) >= 0, '右上角显示昵称与 ID');
+
+    [0, 1].forEach(function (i) {
+      const box = els['lobbySeat' + i];
+      box.children = [new El('div'), new El('div'), new El('div'), new El('div')];
+    });
+    const deck = new Array(40).fill('neutral_scout');
+    const room = {
+      code: '123456', status: 'ready',
+      host_setup: { deck: deck, faction: 'scholar', factionKey: 'scholar', name: '阿星', playerId: id, ready: false },
+      guest_setup: { deck: deck, faction: 'ipc', factionKey: 'ipc', name: '朋友', playerId: 'ABCDEF', ready: false }
+    };
+    win.PvP = {
+      mySeat: function () { return 0; },
+      getRoom: async function () { return room; }
+    };
+    UI.openLobby(room);
+    await UI.refreshLobby(room);
+    assert(!els.roomOverlay._classes.has('hidden'), '进入房间后打开私人房间大厅');
+    assert(els.lobbySeat0.children[1].textContent.indexOf(id) >= 0, '大厅显示我的 ID');
+    assert(els.lobbySeat1.children[1].textContent.indexOf('ABCDEF') >= 0, '大厅显示对方 ID');
+    assert(els.lobbyStartBtn.disabled === true, '双方未准备时开始按钮禁用');
+
+    room.host_setup.ready = true;
+    room.guest_setup.ready = true;
+    await UI.refreshLobby(room);
+    assert(els.lobbyStartBtn.disabled === false, '双方准备后开始按钮可用');
+    assert(els.lobbyStatus.textContent === '双方已准备', '大厅提示双方已准备');
+    delete win.PvP;
+  }
+
   console.log('\nUI 选择流程测试全部通过（' + passed + ' 项断言）');
 }
 main().catch(e => { console.error(e.message); process.exit(1); });

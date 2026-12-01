@@ -464,7 +464,23 @@
 
   // costRule 需要 state；由 beginGame/startTurn 绑定当前对局
   let currentState = null;
-  function bindState(state) { currentState = state; }
+  function bindState(state) {
+    currentState = state;
+    // uidCounter 是模块级全局计数器，PvP 覆盖远端状态 / 读档后必须抬到现有卡的最大 uid，
+    // 否则新生成的卡（如饮月给的云吟术）会和远端已有卡 uid 撞车：
+    // 浮窗按 uid 定位到别的卡，显示别的牌效，点击也操作错对象。
+    if (!state || !state.players) return;
+    const zones = ['deck', 'hand', 'field', 'graveyard', 'foresight'];
+    for (const side of state.players) {
+      for (const zone of zones) {
+        const arr = side[zone];
+        if (!arr || !arr.length) continue;
+        for (const c of arr) {
+          if (c && typeof c.uid === 'number' && c.uid > uidCounter) uidCounter = c.uid;
+        }
+      }
+    }
+  }
 
   function hasGuard(state, player) {
     return state.players[player].field.some(function (c) { return hasKeyword(c, 'guard'); });
