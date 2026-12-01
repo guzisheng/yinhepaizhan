@@ -238,49 +238,48 @@ console.log('测试 2：银河大乐透抽牌后有且只有一项额外收益')
   assert(healed > 0, '回血能出现（' + healed + ' 次）');
 }
 
-console.log('测试 3：闪耀的偏方三八面骰：手牌费用 -2，角色额外 +1/+1');
+console.log('测试 3：闪耀的偏方三八面骰：其余手牌消失，抽等量手牌并费用 -1');
 {
-  const s = setup();
-  const target = E.makeCard('curio_true_mech');
-  s.players[0].hand = [E.makeCard('curio_prism_dice'), target];
-  s.players[0].energy = 10;
-  const deckBefore = s.players[0].deck.length;
-  const atk = target.attack, hp = target.health;
-  E.playCard(s, 0, s.players[0].hand[0].uid, target.uid);
-  assert(target.costMod === -2, '选中的手牌费用 -2');
-  assert(E.effectiveCost(target, 0) === 3, '5 费 → 3 费');
-  assert(target.attack === atk + 1 && target.health === hp + 1 && target.maxHealth === hp + 1,
-    '角色额外获得 +1/+1');
-  assert(s.players[0].deck.length === deckBefore, '不再附带抽牌');
-  const buff = s.log.filter(function (e) { return e.type === 'buff' && e.uid === target.uid; });
-  assert(buff.length === 1, '发出 buff 事件供前端飘字');
-}
-{
-  // 非角色（法术 / 道具）只降费，不加身材
   const s = setup();
   const dice = E.makeCard('curio_prism_dice');
-  const spell = E.makeCard('all_units_obey');
-  s.players[0].hand = [dice, spell];
+  const target = E.makeCard('curio_true_mech');
+  s.players[0].hand = [dice, target];
+  s.players[0].deck = [E.makeCard('all_units_obey'), E.makeCard('curio_good_cookie')];
   s.players[0].energy = 10;
-  E.playCard(s, 0, dice.uid, spell.uid);
-  assert(E.effectiveCost(spell, 0) === 4, '法术 6 费 → 4 费');
-  assert(!s.log.some(function (e) { return e.type === 'buff' && e.uid === spell.uid; }),
-    '法术不会得到 +1/+1（不发出 buff 事件）');
+  const oldUid = target.uid;
+  E.playCard(s, 0, dice.uid);
+  assert(!s.players[0].hand.some(function (c) { return c.uid === oldUid; }), '原有手牌被消失');
+  assert(s.players[0].vanishedCards.indexOf('curio_true_mech') >= 0, '消失记录里有原手牌');
+  assert(s.players[0].hand.length === 1, '打出骰子后其余手牌 1 张，抽等量 1 张');
+  assert(s.players[0].hand.every(function (c) { return c.costMod === -1; }), '新抽的手牌费用 -1');
+  const evs = s.log.filter(function (e) { return e.type === 'costReduce' && e.reason === 'prism_dice'; });
+  assert(evs.length === 1, '每张新抽手牌各产生一条 costReduce 事件');
+}
+{
+  // 手牌空时只抽 0 张，不会凭空造牌
+  const s = setup();
+  const dice = E.makeCard('curio_prism_dice');
+  s.players[0].hand = [dice];
+  s.players[0].deck = [E.makeCard('curio_good_cookie')];
+  s.players[0].energy = 10;
+  E.playCard(s, 0, dice.uid);
+  assert(s.players[0].hand.length === 0, '没有其余手牌时不抽牌');
 }
 
-console.log('测试 3b：偏方三八面骰减费后，6 费牌可以 4 费打出');
+console.log('测试 3b：偏方三八面骰减费后，6 费牌可以 5 费打出');
 {
   const s = setup();
   const dice = E.makeCard('curio_prism_dice');
   const target = E.makeCard('all_units_obey');
-  s.players[0].hand = [dice, target];
-  s.players[0].energy = 6; // 骰子花 2 点，剩 4 点正好支付减费后的 4 费
-  E.playCard(s, 0, dice.uid, target.uid);
-  assert(E.effectiveCost(target, 0) === 4, '全军听令！6 费 → 4 费');
-  assert(E.canPlay(s, 0, target.uid), '4 点能量时可以打出减费后的全军听令！');
+  s.players[0].hand = [dice, E.makeCard('curio_true_mech')];
+  s.players[0].deck = [target];
+  s.players[0].energy = 7; // 骰子花 2 点，剩 5 点正好支付减费后的 5 费
+  E.playCard(s, 0, dice.uid);
+  assert(E.effectiveCost(target, 0) === 5, '全军听令！6 费 → 5 费');
+  assert(E.canPlay(s, 0, target.uid), '5 点能量时可以打出减费后的全军听令！');
   const evs = s.log.filter(function (e) { return e.type === 'costReduce' && e.uid === target.uid; });
   assert(evs.length === 1, '产生一条 costReduce 事件');
-  assert(evs[0].before === 6 && evs[0].after === 4 && evs[0].name === '全军听令！',
+  assert(evs[0].before === 6 && evs[0].after === 5 && evs[0].name === '全军听令！',
     '事件里带卡牌名与减费前后数值，便于 UI 解释');
 }
 

@@ -17,6 +17,16 @@
   function addCoop(s, p, n) { return FX.gainCooperation(s, p, n); }
   function find(s, uid) { return uid ? E.findCard(s, uid) : null; }
 
+  // 「所有敌人」= 敌方角色 + 敌方牌手；整批算一次负面状态附加行为。
+  function woundAllEnemies(s, p, n) {
+    FX.withNegativeStatusBatch(s, function () {
+      s.players[1 - p].field.slice().forEach(function (c) {
+        if (E.getDef(c).type === 'follower') FX.grantWound(s, p, c.uid, n);
+      });
+      FX.grantWound(s, p, null, n);
+    });
+  }
+
   E.registerCards([
     // -------------------------------------------------------------------------
     // 1. 云骑军，集结！
@@ -86,7 +96,7 @@
         }
       },
       onAdvance: function (s, p) {
-        const x = coop(s, p);
+        const x = Math.min(coop(s, p), 9);
         FX.summon(s, p, 'shenjun', 1, false, function (card) {
           card.attack += x;
         });
@@ -138,7 +148,7 @@
     // -------------------------------------------------------------------------
     {
       id: 'feixiao', name: '天击将军·飞霄', faction: 'xianzhou', type: 'follower', cost: 4,
-      attack: 2, health: 4, traits: ['帝弓七天将'], keywords: ['storm'],
+      attack: 1, health: 4, traits: ['帝弓七天将'], keywords: ['storm'],
       text: '极速。在场时，若我方角色攻击，则协作加1，并使本卡牌+1/+0且受到1点伤害。打出效果：召唤2个云骑军。进阶效果：协作不低于12时召唤一个「飞黄」。',
       onEnterFromHand: function (s, p) { FX.summon(s, p, 'cloudrider', 2); },
       onAdvance: function (s, p, card) {
@@ -151,8 +161,8 @@
       }
     },
     {
-      id: 'feihuang', token: true, name: '飞黄', faction: 'xianzhou', type: 'follower', cost: 5,
-      attack: 5, health: 1, traits: ['召唤物', '威灵'],
+      id: 'feihuang', token: true, name: '飞黄', faction: 'xianzhou', type: 'follower', cost: 4,
+      attack: 3, health: 1, traits: ['召唤物', '威灵'],
       ignoreGuard: true,
       keywords: ['storm', 'lifesteal'],
       text: '极速，嗜血。可无视守护攻击。'
@@ -179,33 +189,25 @@
     {
       id: 'yunli', name: '焰轮八叶·云璃', faction: 'xianzhou', type: 'follower', cost: 3,
       attack: 1, health: 3, effectProof: true, keywords: ['guard'],
-      text: '守护。不会被效果消失。受击时，对攻击者造成2点伤害，若攻击者已死亡，则改为对随机敌人造成2点伤害。进阶时：选择手牌中的一张角色牌，使其+1/+0，若协作不低于8，改为+1/+1。',
+      text: '守护。不会被效果消失。打出效果：若协作不低于8，自动进阶。受击时，对攻击者造成1点伤害，若攻击者已死亡，则改为对随机敌人造成1点伤害。进阶时：使手牌中的所有角色+0/+1，若协作不低于12，则改为+1/+1。',
+      onEnterFromHand: function (s, p, card) {
+        if (coop(s, p) >= 8) FX.autoEvolve(s, p, card);
+      },
       onHit: function (s, p, card, attacker) {
         if (attacker && E.findCard(s, attacker.uid)) {
-          FX.damageTarget(s, p, attacker.uid, 2);
+          FX.damageTarget(s, p, attacker.uid, 1);
         } else {
-          FX.damageRandomEnemy(s, p, 2);
+          FX.damageRandomEnemy(s, p, 1);
         }
       },
-      needAdvanceChoice: function (s, p) {
-        return {
-          kind: 'target', count: 1,
-          prompt: '云璃进阶：选择手牌中的一张角色牌（+1/+0，协作≥8 时改为 +1/+1）',
-          from: function (st, pl) {
-            return st.players[pl].hand
-              .filter(function (c) { return E.getDef(c).type === 'follower'; })
-              .map(function (c) { return c.uid; });
-          }
-        };
-      },
-      onEvolve: function (s, p, card, targetUid) {
-        const boostAtk = 1;
-        const boostHp = coop(s, p) >= 8 ? 1 : 0;
-        const loc = find(s, targetUid);
-        if (!loc || loc.zone !== 'hand') return;
-        loc.card.attack += boostAtk;
-        loc.card.health += boostHp;
-        loc.card.maxHealth += boostHp;
+      onEvolve: function (s, p, card) {
+        const boostAtk = coop(s, p) >= 12 ? 1 : 0;
+        for (const c of s.players[p].hand.slice()) {
+          if (E.getDef(c).type !== 'follower') continue;
+          c.attack += boostAtk;
+          c.health += 1;
+          c.maxHealth += 1;
+        }
       }
     },
 
@@ -327,18 +329,14 @@
     {
       id: 'char_titan_heserion', name: '锐利的剑旗·海瑟音', faction: 'xianzhou', type: 'follower', cost: 2, dot: true,
       attack: 1, health: 1, traits: ['泰坦'], keywords: ['rush', 'lifesteal'],
-      text: '突袭。噬血。由于其他卡牌效果加入手牌时，+1/+1。打出效果：使所有敌方角色附加1层裂伤；若协作不低于10，再+1/+1。进阶效果：抽取一张2费角色卡，若其为征服的凯撒·刻律德菈，本牌获得极速。',
+      text: '突袭。噬血。由于其他卡牌效果加入手牌时，+1/+1。打出效果：使所有敌人附加1层裂伤；若协作不低于10，再+1/+1。进阶效果：抽取一张2费角色卡，若其为征服的凯撒·刻律德菈，本牌获得极速，并对所有敌人附加1层裂伤。',
       onAddedToHand: function (s, p, card) {
         card.attack += 1;
         card.health += 1;
         card.maxHealth += 1;
       },
       onEnterFromHand: function (s, p, card) {
-        FX.withNegativeStatusBatch(s, function () {
-          s.players[1 - p].field.slice().forEach(function (c) {
-            if (E.getDef(c).type === 'follower') FX.grantWound(s, p, c.uid, 1);
-          });
-        });
+        woundAllEnemies(s, p, 1);
         if (coop(s, p) >= 10) {
           card.attack += 1;
           card.health += 1;
@@ -353,7 +351,8 @@
           if (card.keywords.indexOf('storm') < 0) card.keywords.push('storm');
           card.canAttack = true;
         }
-      }
+      },
+      onEvolve: function (s, p, card) { woundAllEnemies(s, p, 1); }
     },
     {
       id: 'titan_fire_chess', name: '王火铸棋', faction: 'xianzhou', type: 'spell', cost: 4,

@@ -123,8 +123,8 @@ console.log('测试 8：云璃不会被效果消失与受击反伤');
   s.players[1].field.push(atk);
   const atkHpBefore = atk.health;
   E.attack(s, 1, atk.uid, yl.uid);
-  // 云璃受击：onClash 反伤 2 点，再按云璃攻击力反击 1 点，共 3 点
-  assert(atk.health === atkHpBefore - 3, '云璃受击反伤攻击者2点（另含1点战斗反击）');
+  // 云璃受击：onHit 反伤 1 点，再按云璃攻击力反击 1 点，共 2 点
+  assert(atk.health === atkHpBefore - 2, '云璃受击反伤攻击者1点（另含1点战斗反击）');
 }
 
 console.log('测试 9：饮月丹恒云吟术额外生效');

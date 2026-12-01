@@ -288,8 +288,8 @@
     // 10. 诡弈砂金·砂金 + 所有，或一无所有
     // -------------------------------------------------------------------------
     {
-      id: 'aventurine', name: '诡弈砂金·砂金', faction: 'ipc', type: 'follower', cost: 3,
-      attack: 2, health: 3, traits: ['石心十人'], effectProof: true, keywords: ['guard'],
+      id: 'aventurine', name: '诡弈砂金·砂金', faction: 'ipc', type: 'follower', cost: 2,
+      attack: 1, health: 3, traits: ['石心十人'], effectProof: true, keywords: ['guard'],
       text: '守护。无法被效果破坏。在场时，每获得2点资本或消除2点负债，使我方牌手获得一点护盾。打出效果：获得2点资本。交战时：对攻击方造成一点伤害并获得2点资本。进阶效果：消除2点负债并获得「所有，或一无所有」。',
       onCapitalGain: function (s, p, card, amount) {
         card.capAccum = (card.capAccum || 0) + amount;
@@ -355,7 +355,7 @@
     // -------------------------------------------------------------------------
     {
       id: 'aventurine_summer', name: '戏浪沙金·砂金', faction: 'ipc', type: 'follower', cost: 2,
-      attack: 2, health: 2, traits: ['石心十人'],
+      attack: 1, health: 3, traits: ['石心十人'],
       text: '在场时，我方角色攻击时或被攻击时，消耗1点资本，使牌手获得1点热意。打出效果：使我方场上所有角色获得突袭，消耗4点资本，使牌手获得2点热意并获得潜伏。进阶效果：在场时效果获得的热意提高一点并获得「All in！敬炽烈一夏」。',
       onEnterFromHand: function (s, p, card) {
         for (const c of s.players[p].field) {

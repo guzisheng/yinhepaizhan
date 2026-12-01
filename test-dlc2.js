@@ -90,7 +90,7 @@ console.log('测试 1b：黄泉减费按「每次附加行为」计，不按目�
     const f = fresh();
     const t = foe(f.s, 20);
     E.CARD_DEFS.kafka.onAdvance(f.s, 0, E.makeCard('kafka'), t.uid);
-    assert(E.effectiveCost(f.a, 0) === 8, '卡芙卡进阶附加触电只减 1 费');
+    assert(E.effectiveCost(f.a, 0) === 9, '卡芙卡进阶不再附加负面状态，黄泉不减费');
   }
 }
 

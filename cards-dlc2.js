@@ -128,19 +128,26 @@
     {
       id: 'p2_acheron', name: '虚无的自灭·黄泉', faction: 'neutral', type: 'follower', cost: 9,
       attack: 4, health: 4, traits: ['巡海游侠', '令使'], keywords: ['poison', 'rush'],
-      text: '死毒 突袭。一回合至多三次：有敌人被赋予负面状态时，本牌费用-1。携带本牌时，牌组中可以携带带有持续伤害的其他职业卡牌至多4张（总和不超过40张）。通过其他效果攻击时，改为对所有敌人造成1点伤害，若其拥有负面状态则改为2点。打出效果：以上效果重复3次。',
+      text: '死毒 突袭。一回合至多三次：有敌人被赋予负面状态时，本牌费用-1。携带本牌时，牌组中可以携带带有持续伤害的其他职业卡牌至多4张（总和不超过40张）。通过其他效果攻击时，改为对所有敌人造成1点伤害，若其拥有负面状态则改为2点。打出效果：以上效果重复3次。进阶时：若本牌打出时为0费，获得极速。',
       onNegativeStatus: function (s, p, card) {
         if (card.acheronCuts >= 3) return;
         card.acheronCuts = (card.acheronCuts || 0) + 1;
         reduceCost(card, 1);
       },
       onTurnStartInHand: function (s, p, card) { card.acheronCuts = 0; },
-      onEnterFromHand: function (s, p) {
+      onEnterFromHand: function (s, p, card) {
+        // 记录打出瞬间的实际费用，进阶时据此判断是否给极速
+        card.playedAtZeroCost = E.effectiveCost(card, p) <= 0;
         for (let k = 0; k < 3; k++) {
           forEachEnemy(s, p, function (t, tp) {
             FX.damage(s, p, tp, t, hasNegative(t, tp, s) ? 2 : 1);
           });
         }
+      },
+      onEvolve: function (s, p, card) {
+        if (!card.playedAtZeroCost) return;
+        if (card.keywords.indexOf('storm') < 0) card.keywords.push('storm');
+        card.canAttack = true;
       },
       attackOverride: function (s, p) {
         forEachEnemy(s, p, function (t, tp) {
@@ -286,11 +293,16 @@
     {
       id: 'p2_robin', name: '同谐的歌喉·知更鸟', faction: 'neutral', type: 'follower', cost: 8,
       attack: 3, health: 3, traits: ['巡海游侠'],
-      text: '打出效果：使其他我方场上的角色+2/+2并回复一次攻击次数。进阶效果：使我方场上未进阶的角色进阶。',
+      text: '在手牌中时，一回合一次：我方角色进阶时，本牌费用-1。打出效果：使其他我方场上的角色+1/+1并回复一次攻击次数。进阶效果：使我方场上未进阶的角色进阶。',
+      onAllyAdvanceInHand: function (s, p, card) {
+        if (card.robinDiscountTurn === s.turn) return;
+        card.robinDiscountTurn = s.turn;
+        reduceCost(card, 1);
+      },
       onEnterFromHand: function (s, p, card) {
         for (const c of s.players[p].field.slice()) {
           if (c.uid === card.uid || def(c).type !== 'follower') continue;
-          buff(c, 2, 2);
+          buff(c, 1, 1);
           refresh(c);
         }
       },

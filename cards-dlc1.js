@@ -141,12 +141,13 @@
       id: 'jiaqiu', name: '天击幕僚·椒丘', faction: 'xianzhou', type: 'follower', cost: 3, dot: true,
       attack: 2, health: 2, traits: ['曜青'],
       canFreeAdvance: function (s, p) { return s.players[p].leaderHp >= 15; },
-      text: '牌手血量不低于15时，进阶不消耗进阶次数。打出效果：对所有敌方角色施加1层灼烧，回复牌手2点血量。进阶效果：随机将牌组中的一张4费角色卡加入手牌并使其费用-1。',
+      text: '牌手血量不低于15时，进阶不消耗进阶次数。打出效果：对所有敌人施加1层灼烧，回复牌手2点血量。进阶效果：随机将牌组中的一张4费角色卡加入手牌并使其费用-1，并对所有敌人附加1层灼烧。',
       onEnterFromHand: function (s, p) {
         FX.withNegativeStatusBatch(s, function () {
           s.players[1 - p].field.forEach(function (c) {
             if (def(c).type === 'follower') FX.applyAilment(s, 1 - p, c, 'burn', 1);
           });
+          FX.applyAilment(s, 1 - p, null, 'burn', 1);
         });
         FX.healLeader(s, p, 2);
       },
@@ -163,6 +164,14 @@
         card.costMod -= 1;
         s.players[p].hand.push(card);
         emit(s, 'draw', { player: p, uid: card.uid, defId: card.defId, source: 'jiaqiu' });
+      },
+      onEvolve: function (s, p) {
+        FX.withNegativeStatusBatch(s, function () {
+          s.players[1 - p].field.forEach(function (c) {
+            if (def(c).type === 'follower') FX.applyAilment(s, 1 - p, c, 'burn', 1);
+          });
+          FX.applyAilment(s, 1 - p, null, 'burn', 1);
+        });
       }
     },
     {

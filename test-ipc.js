@@ -415,8 +415,8 @@ console.log('测试 13：诡弈砂金每2资本给1护盾');
 {
   const s = setup();
   const av = E.makeCard('aventurine');
-  assert(E.CARD_DEFS.aventurine.cost === 3 && av.attack === 2 && av.health === 3,
-    '诡弈砂金面板为 3/2/3');
+  assert(E.CARD_DEFS.aventurine.cost === 2 && av.attack === 1 && av.health === 3,
+    '诡弈砂金面板为 2/1/3');
   assert(E.CARD_DEFS.aventurine.traits.indexOf('石心十人') >= 0,
     '诡弈砂金具有石心十人词条');
   s.players[0].field.push(av);
@@ -464,8 +464,8 @@ console.log('测试 13b：戏浪沙金·砂金 2/2/2');
   const ally = E.makeCard('neutral_scout');
   s.players[0].field.push(ally);
   E.playCard(s, 0, a.uid);
-  assert(E.CARD_DEFS.aventurine_summer.cost === 2 && a.attack === 2 && a.health === 2,
-    '砂金数值是 2/2/2');
+  assert(E.CARD_DEFS.aventurine_summer.cost === 2 && a.attack === 1 && a.health === 3,
+    '砂金数值是 2/1/3');
   assert(ally.keywords.indexOf('rush') >= 0, '入场使场上所有角色获得突袭');
   assert(s.players[0].capital === 6, '入场消耗 4 点资本');
   assert(s.players[0].heat === 2, '入场使牌手获得 2 点热意');

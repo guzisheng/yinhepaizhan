@@ -594,18 +594,18 @@ console.log('测试 22：角色是角色，道具是道具（道具不进入角�
     '允许打牌手的牌仍可打出（默认打敌方牌手）');
 }
 {
-  // 进阶选目标：卡芙卡的进阶目标也不能是道具
+  // 卡芙卡进阶已改为「对所有敌人造成1点伤害并结算dot」，不需要选目标
   const s = setup('starhunter');
   const kafka = ally(s, 'kafka');
   s.active = 0;
   s.players[0].turnsTaken = 5;   // 先手自己的第5回合解锁进阶
   s.players[0].evolveEnabled = true;
   s.players[0].evolveLeft = 2;
-  const enemyFollower = foe(s, 'neutral_scout');
+  foe(s, 'neutral_scout');
   s.players[1].field.push(E.makeCard('curio_prism'));
   const sp = E.describeAdvanceChoice(s, 0, kafka.uid);
-  assert(sp && sp.candidates.length === 1 && sp.candidates[0].uid === enemyFollower.uid,
-    '卡芙卡进阶目标只有敌方角色，不含道具');
+  assert(!sp || !sp.candidates || sp.candidates.length === 0,
+    '卡芙卡进阶不再需要选择目标（全体结算）');
 }
 {
   // 全体 / 随机伤害钩子只打角色，不伤道具

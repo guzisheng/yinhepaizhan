@@ -174,27 +174,18 @@
     {
       id: 'curio_prism_dice', name: '闪耀的偏方三八面骰', faction: 'neutral', type: 'spell', cost: 2,
       traits: ['奇物'],
-      text: '选择一张手牌，使其原始费用 -2（最低 0）；若其为角色，额外使其获得 +1/+1。',
-      needChoice: function (s, p) {
-        return {
-          kind: 'target', count: 1, min: 0,
-          prompt: '闪耀的偏方三八面骰：选择一张手牌（费用 -2，角色额外 +1/+1）',
-          from: 'hand'
-        };
-      },
-      onPlay: function (s, p, card, targetUid) {
-        const loc = targetUid ? E.findCard(s, targetUid) : null;
-        if (!loc || loc.zone !== 'hand') return;
-        reduceHandCost(s, p, loc.card, 2, 'prism_dice');
-        if (E.getDef(loc.card).type === 'follower') {
-          loc.card.attack += 1;
-          loc.card.health += 1;
-          loc.card.maxHealth += 1;
-          E.emit(s, 'buff', {
-            player: p, uid: loc.card.uid,
-            attack: loc.card.attack, health: loc.card.health
-          });
-        }
+      text: '将其余手牌消失，抽取等量手牌，并使其费用-1。',
+      onPlay: function (s, p) {
+        const side = s.players[p];
+        const oldUids = new Set(side.hand.map(function (c) { return c.uid; }));
+        const count = side.hand.length;
+        side.hand.slice().forEach(function (c) {
+          FX.vanishHandCard(s, p, c, 'prism_dice');
+        });
+        FX.draw(s, p, count);
+        side.hand.forEach(function (c) {
+          if (!oldUids.has(c.uid)) reduceHandCost(s, p, c, 1, 'prism_dice');
+        });
       }
     },
     {

@@ -17,6 +17,53 @@
 
   function fore(s, p) { return s.players[p].foresight.length; }
   function find(s, uid) { return uid ? E.findCard(s, uid) : null; }
+
+  // 「所有敌人」= 敌方角色 + 敌方牌手；整批算一次负面状态附加行为。
+  function forEachEnemy(s, p, fn) {
+    const ep = 1 - p;
+    for (const c of s.players[ep].field.slice()) {
+      if (E.getDef(c).type === 'follower') fn(c, ep);
+    }
+    fn(null, ep);
+  }
+  function allEnemyAilment(s, p, kind, n) {
+    FX.withNegativeStatusBatch(s, function () {
+      forEachEnemy(s, p, function (t, tp) {
+        FX.applyAilment(s, tp, t, kind, n);
+      });
+    });
+  }
+
+  // 结算目标身上所有持续伤害：触电 / 奥迹每层 1 点，灼烧 / 裂伤固定 1 点。
+  // keepStacks 时只造成伤害、不消耗层数（卡芙卡进阶：预见区 > 8）。
+  function settleAllDots(s, p, target, tp, keepStacks) {
+    const side = s.players[tp];
+    const isLeader = !target;
+    const get = function (leaderKey, fieldKey) {
+      return isLeader ? (side[leaderKey] || 0) : (target[fieldKey] || 0);
+    };
+    const shock = get('leaderShock', 'shock');
+    const burn = get('leaderBurn', 'burn');
+    const wound = get('leaderWound', 'wound');
+    const arcana = get('leaderArcana', 'arcana');
+    if (!keepStacks) {
+      if (isLeader) {
+        side.leaderShock = 0;
+        side.leaderBurn = 0;
+        side.leaderWound = 0;
+        side.leaderArcana = 0;
+      } else {
+        target.shock = 0;
+        target.burn = 0;
+        target.wound = 0;
+        target.arcana = 0;
+      }
+    }
+    if (shock > 0) FX.damage(s, p, tp, target, shock);
+    if (burn > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, 1);
+    if (wound > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, 1);
+    if (arcana > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, arcana);
+  }
   function isHunter(card) {
     const def = E.getDef(card);
     return !!(def.traits && def.traits.indexOf('星核猎手') >= 0) || !!def.hunter;
@@ -39,29 +86,18 @@
     {
       id: 'kafka', name: '恶魔猎手·卡芙卡', faction: 'starhunter', type: 'follower', cost: 3, dot: true,
       attack: 2, health: 2, traits: ['星核猎手'], hunter: true, keywords: ['storm', 'lifesteal'],
-      text: '极速。噬血。被翻开时：将一张「言灵」加入手牌。打出效果：将一张「言灵」加入手牌。进阶效果：使手牌中的一张言灵费用-1，随后对一个敌方角色或牌手造成2点伤害并附加一层触电。',
+      text: '极速。噬血。被翻开时：将一张「言灵」加入手牌。打出效果：为所有敌人附加1层感电，并将一张「言灵」加入手牌。进阶效果：对所有敌人造成1点伤害并结算所有dot；若预见区大于8张，则结算不消耗层数。',
       onReveal: function (s, p) { FX.addToHand(s, p, 'spirit_words', 1); },
-      onEnterFromHand: function (s, p) { FX.addToHand(s, p, 'spirit_words', 1); },
-      // 进阶要对一个敌方角色或牌手打 2 点 + 触电，得让玩家先选
-      needAdvanceChoice: function () {
-        return {
-          kind: 'target', count: 1, allowLeader: true,
-          prompt: '卡芙卡进阶：选择一个敌方角色或敌方牌手（2 点伤害并附加 1 层触电）',
-          from: 'enemyField'
-        };
+      onEnterFromHand: function (s, p) {
+        allEnemyAilment(s, p, 'shock', 1);
+        FX.addToHand(s, p, 'spirit_words', 1);
       },
-      onAdvance: function (s, p, card, targetUid) {
-        // 只让手牌里的一张言灵减费，不是全部
-        const word = s.players[p].hand.find(function (c) { return c.defId === 'spirit_words'; });
-        if (word) word.costMod -= 1;
-        const loc = find(s, targetUid);
-        if (loc && loc.zone === 'field' && loc.player !== p && !loc.card.stealth) {
-          FX.damageTarget(s, p, loc.card.uid, 2);
-          if (loc.card.health > 0) FX.applyAilment(s, loc.player, loc.card, 'shock', 1);
-        } else {
-          FX.damageEnemyLeader(s, p, 2);
-          FX.applyAilment(s, 1 - p, null, 'shock', 1);
-        }
+      onAdvance: function (s, p, card) {
+        const keepStacks = fore(s, p) > 8;
+        forEachEnemy(s, p, function (t, tp) {
+          FX.damage(s, p, tp, t, 1);
+          if (!t || t.health > 0) settleAllDots(s, p, t, tp, keepStacks);
+        });
       }
     },
 
@@ -162,7 +198,7 @@
     {
       id: 'blade_thousand', name: '支离千冶·刃', faction: 'starhunter', type: 'follower', cost: 6,
       attack: 2, health: 2, traits: ['星核猎手'], hunter: true, keywords: ['storm', 'guard'],
-      text: '极速。守护。被翻开时：对我方牌手造成2点伤害并在场上召唤一个支离千冶·刃。打出效果：召唤一个支离千冶·刃。退场效果：进入预见区并回复我方牌手1点。进阶效果：将一张「支离」加入手牌并使其费用-2，对一个敌人造成3点伤害。',
+      text: '极速。守护。被翻开时：对我方牌手造成2点伤害并在场上召唤一个支离千冶·刃。打出效果：召唤一个支离千冶·刃。退场效果：进入预见区并回复我方牌手1点。进阶效果：将一张「支离」加入手牌并使其费用-2，对一个敌人造成3点伤害。进阶时：为所有敌人附加1层灼烧。',
       onReveal: function (s, p) {
         FX.damage(s, p, p, null, 2);
         FX.summon(s, p, 'blade_thousand', 1);
@@ -185,7 +221,8 @@
         const loc = find(s, targetUid);
         if (loc && loc.zone === 'field' && loc.player !== p) FX.damageTarget(s, p, loc.card.uid, 3);
         else FX.damageEnemyLeader(s, p, 3);
-      }
+      },
+      onEvolve: function (s, p, card) { allEnemyAilment(s, p, 'burn', 1); }
     },
     {
       id: 'blade_relic', token: true, name: '支离', faction: 'starhunter', type: 'amulet', cost: 4, duration: 2,

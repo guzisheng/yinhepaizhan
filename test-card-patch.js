@@ -1,0 +1,241 @@
+/**
+ * 改卡补丁专项测试：12 项机制改动。
+ */
+const E = require('./engine.js');
+['cards', 'cards-train', 'cards-xianzhou', 'cards-memoria', 'cards-ipc',
+  'cards-starhunter', 'cards-neutral', 'cards-dlc1', 'cards-dlc2']
+  .forEach(f => require('./' + f));
+
+function makeGame() {
+  const s = E.createGame(new Array(40).fill('neutral_scout'), new Array(40).fill('neutral_scout'),
+    { nameA: '测试', nameB: '对手', factionA: 'xianzhou' });
+  E.beginGame(s, { shuffle: false });
+  s.players[0].hand.length = 0;
+  s.players[1].hand.length = 0;
+  s.players[0].deck = [];
+  s.players[1].deck = [];
+  s.players[0].energy = 10;
+  s.players[1].energy = 10;
+  s.active = 0;
+  return s;
+}
+function assert(cond, msg) {
+  if (!cond) throw new Error('FAIL: ' + msg);
+  console.log('  ok - ' + msg);
+}
+function give(s, p, id) { const c = E.makeCard(id); s.players[p].hand.push(c); return c; }
+function put(s, p, id) { const c = E.makeCard(id); s.players[p].field.push(c); return c; }
+function foe(s, hp) {
+  const c = put(s, 1, 'neutral_scout');
+  c.health = c.maxHealth = hp || 20;
+  c.attack = 0;
+  return c;
+}
+function unlockEvolve(s, p) {
+  s.players[p].turnsTaken = 5;
+  s.players[p].evolveEnabled = true;
+  s.players[p].evolveLeft = 2;
+  s.active = p;
+}
+
+console.log('补丁 1：焰轮八叶·云璃 3/1/3、守护、效果免疫、协作自动进阶、进阶全体手牌 buff');
+{
+  const d = E.CARD_DEFS.yunli;
+  assert(d.cost === 3 && d.attack === 1 && d.health === 3, '身材 3/1/3');
+  assert(d.keywords.indexOf('guard') >= 0 && d.effectProof === true, '守护 + 不会被效果消失');
+  const s = makeGame();
+  s.players[0].cooperation = 8;
+  const y = give(s, 0, 'yunli');
+  const ally = give(s, 0, 'neutral_scout');
+  E.playCard(s, 0, y.uid);
+  const yl = s.players[0].field.find(function (c) { return c.defId === 'yunli'; });
+  assert(yl.evolved, '协作≥8 打出时自动进阶');
+  assert(ally.attack === 1 && ally.health === 2,
+    '协作 8（入场+1 后 9）进阶时手牌角色 +0/+1');
+}
+{
+  const s = makeGame();
+  s.players[0].cooperation = 12;
+  const y = give(s, 0, 'yunli');
+  const ally = give(s, 0, 'neutral_scout');
+  E.playCard(s, 0, y.uid);
+  assert(ally.attack === 2 && ally.health === 2, '协作≥12 进阶时手牌角色 +1/+1');
+}
+{
+  const s = makeGame();
+  const y = put(s, 0, 'yunli');
+  const atk = foe(s, 20);
+  const before = atk.health;
+  E.CARD_DEFS.yunli.onHit(s, 0, y, atk);
+  assert(atk.health === before - 1, '受击对攻击者造成 1 点（原为 2 点）');
+  s.players[1].field.length = 0;
+  E.CARD_DEFS.yunli.onHit(s, 0, y, null);
+  assert(s.players[1].leaderHp === 19, '攻击者已死亡且无其他敌人时打牌手 1 点');
+}
+
+console.log('补丁 2：飞黄 4/3/1');
+{
+  const d = E.CARD_DEFS.feihuang;
+  assert(d.cost === 4 && d.attack === 3 && d.health === 1, '飞黄身材 4/3/1');
+}
+
+console.log('补丁 3：景元进阶 x 最大 9');
+{
+  const s = makeGame();
+  const jy = put(s, 0, 'jingyuan');
+  s.players[0].cooperation = 30;
+  unlockEvolve(s, 0);
+  E.evolve(s, 0, jy.uid);
+  const sj = s.players[0].field.find(function (c) { return c.defId === 'shenjun'; });
+  assert(sj && sj.attack === 9, '神君攻击力封顶 9');
+}
+
+console.log('补丁 4：大黑塔研究≥8 进阶不消耗次数');
+{
+  const s = makeGame();
+  const b = put(s, 0, 'big_black_taste');
+  unlockEvolve(s, 0);
+  const before = s.players[0].evolveLeft;
+  b.research = 7;
+  // 研究 7 时仍消耗进阶次数
+  E.evolve(s, 0, b.uid);
+  assert(s.players[0].evolveLeft === before - 1, '研究 7 消耗进阶次数');
+  s.players[0].evolvedThisTurn = false;
+  const b2 = put(s, 0, 'big_black_taste');
+  b2.research = 8;
+  const before2 = s.players[0].evolveLeft;
+  E.evolve(s, 0, b2.uid);
+  assert(s.players[0].evolveLeft === before2, '研究 8 进阶不消耗进阶次数');
+}
+
+console.log('补丁 5：三八面骰其余手牌消失、抽等量、费用-1');
+{
+  const s = makeGame();
+  const dice = give(s, 0, 'curio_prism_dice');
+  const card = give(s, 0, 'curio_true_mech');
+  s.players[0].deck = [E.makeCard('all_units_obey')];
+  E.playCard(s, 0, dice.uid);
+  assert(card.attack === 5 && card.health === 5, '旧目标未获 +1/+1');
+  assert(s.players[0].hand.length === 1 && s.players[0].hand[0].defId === 'all_units_obey',
+    '新抽等量手牌');
+  assert(s.players[0].hand[0].costMod === -1, '新抽手牌费用 -1');
+}
+
+console.log('补丁 6：知更鸟手牌中一回合一次进阶减费、打出 +1/+1');
+{
+  const s = makeGame();
+  const robin = give(s, 0, 'p2_robin');
+  const ally = put(s, 0, 'neutral_scout');
+  unlockEvolve(s, 0);
+  const a2 = put(s, 0, 'neutral_scout');
+  E.evolve(s, 0, a2.uid);
+  assert(E.effectiveCost(robin, 0) === 7, '我方角色进阶使手牌知更鸟费用 -1');
+  s.players[0].evolvedThisTurn = false;
+  const a3 = put(s, 0, 'neutral_scout');
+  E.evolve(s, 0, a3.uid);
+  assert(E.effectiveCost(robin, 0) === 7, '同回合第二次进阶不再减费');
+  const allyBefore = [ally.attack, ally.health];
+  E.playCard(s, 0, robin.uid);
+  assert(ally.attack === allyBefore[0] + 1 && ally.health === allyBefore[1] + 1,
+    '打出效果改为 +1/+1');
+}
+
+console.log('补丁 7：椒丘 / 海瑟音 dot 全体 + 进阶额外一层');
+{
+  const s = makeGame();
+  const jq = give(s, 0, 'jiaqiu');
+  const t = foe(s, 20);
+  s.players[1].leaderHp = 20;
+  E.playCard(s, 0, jq.uid);
+  assert(t.burn === 1 && s.players[1].leaderBurn === 1, '椒丘打出对敌方角色+牌手各 1 层灼烧');
+  unlockEvolve(s, 0);
+  const jq2 = put(s, 0, 'jiaqiu');
+  E.evolve(s, 0, jq2.uid);
+  assert(t.burn === 2 && s.players[1].leaderBurn === 2, '椒丘进阶再附加 1 层灼烧');
+
+  const s2 = makeGame();
+  const hsy = give(s2, 0, 'char_titan_heserion');
+  const t2 = foe(s2, 20);
+  s2.players[1].leaderHp = 20;
+  E.playCard(s2, 0, hsy.uid);
+  assert(t2.wound === 1 && s2.players[1].leaderWound === 1, '海瑟音打出对敌方角色+牌手各 1 层裂伤');
+  unlockEvolve(s2, 0);
+  const hsy2 = put(s2, 0, 'char_titan_heserion');
+  E.evolve(s2, 0, hsy2.uid);
+  assert(t2.wound === 2 && s2.players[1].leaderWound === 2, '海瑟音进阶再附加 1 层裂伤');
+}
+
+console.log('补丁 8：飞霄 4/1/4');
+{
+  const d = E.CARD_DEFS.feixiao;
+  assert(d.cost === 4 && d.attack === 1 && d.health === 4, '飞霄身材 4/1/4');
+}
+
+console.log('补丁 9：黄泉 0 费打出时进阶获得极速');
+{
+  const s = makeGame();
+  const a = give(s, 0, 'p2_acheron');
+  a.costMod = -9; // 通过其他减费途径压到 0 费
+  foe(s, 20);
+  E.playCard(s, 0, a.uid);
+  const aOnField = s.players[0].field.find(function (c) { return c.defId === 'p2_acheron'; });
+  assert(aOnField.playedAtZeroCost === true, '记录打出时为 0 费');
+  unlockEvolve(s, 0);
+  s.players[0].evolvedThisTurn = false;
+  E.evolve(s, 0, aOnField.uid);
+  assert(aOnField.keywords.indexOf('storm') >= 0, '进阶获得极速');
+}
+
+console.log('补丁 10：支离千冶·刃进阶为所有敌人附加灼烧');
+{
+  const s = makeGame();
+  const blade = put(s, 0, 'blade_thousand');
+  const t = foe(s, 20);
+  s.players[1].leaderHp = 20;
+  unlockEvolve(s, 0);
+  E.evolve(s, 0, blade.uid);
+  assert(t.burn === 1 && s.players[1].leaderBurn === 1, '进阶为所有敌人附加灼烧');
+}
+
+console.log('补丁 11：卡芙卡打出全体感电+言灵，进阶全体 1 伤并结算 dot');
+{
+  const s = makeGame();
+  const k = give(s, 0, 'kafka');
+  const t = foe(s, 20);
+  s.players[1].leaderHp = 20;
+  E.playCard(s, 0, k.uid);
+  assert(t.shock === 1 && s.players[1].leaderShock === 1, '打出为所有敌人附加感电');
+  assert(s.players[0].hand.some(function (c) { return c.defId === 'spirit_words'; }), '言灵加入手牌');
+}
+{
+  const s = makeGame();
+  const k = put(s, 0, 'kafka');
+  const t = foe(s, 20);
+  t.shock = 3;
+  s.players[1].leaderHp = 20;
+  unlockEvolve(s, 0);
+  E.evolve(s, 0, k.uid);
+  assert(t.health === 16, '进阶 1 点基础伤害 + 3 层触电结算 = 4 点');
+  assert(t.shock === 0, '结算后层数清零');
+  assert(s.players[1].leaderHp === 19, '牌手也吃 1 点基础伤害');
+}
+{
+  const s = makeGame();
+  const k = put(s, 0, 'kafka');
+  const t = foe(s, 20);
+  t.shock = 3;
+  for (let i = 0; i < 9; i++) s.players[0].foresight.push(E.makeCard('neutral_scout'));
+  unlockEvolve(s, 0);
+  E.evolve(s, 0, k.uid);
+  assert(t.shock === 3, '预见区 > 8 时结算不消耗层数');
+  assert(t.health === 16, '仍然结算 1 + 3 点伤害');
+}
+
+console.log('补丁 12：诡弈砂金 / 戏浪沙金身材 2/1/3');
+{
+  const a = E.CARD_DEFS.aventurine, b = E.CARD_DEFS.aventurine_summer;
+  assert(a.cost === 2 && a.attack === 1 && a.health === 3, '诡弈砂金 2/1/3');
+  assert(b.cost === 2 && b.attack === 1 && b.health === 3, '戏浪沙金 2/1/3');
+}
+
+console.log('改卡补丁专项测试全部通过');

@@ -199,22 +199,21 @@ console.log('测试 11c：支离千冶·刃退场进预见区不触发被翻开�
     '场上卡直接加入预见区不会两边同时存在');
 }
 
-console.log('测试 11d：偏方三八面骰把 6 费刃减到 4 费后可以 4 费打出');
+console.log('测试 11d：偏方三八面骰消失其余手牌并抽等量，不再单独减费刃');
 {
   const s = makeGame([], 10);
   const dice = E.makeCard('curio_prism_dice');
   const blade = E.makeCard('blade_thousand');
+  const drawn = E.makeCard('all_units_obey');
   s.players[0].hand = [dice, blade];
+  s.players[0].deck = [drawn];
   s.players[0].energy = 6;
-  E.playCard(s, 0, dice.uid, blade.uid);
-  assert(E.effectiveCost(blade, 0) === 4, '6 费支离千冶·刃被减到 4 费');
+  E.playCard(s, 0, dice.uid);
+  assert(s.players[0].hand.indexOf(blade) < 0, '原手牌里的刃被消失');
+  assert(drawn.costMod === -1, '新抽的牌费用 -1（非旧版 -2）');
   assert(s.players[0].energy === 4, '骰子花掉 2 费后正好剩 4 费');
-  assert(E.canPlay(s, 0, blade.uid), '4 费时可以合法打出减费后的刃');
-  E.playCard(s, 0, blade.uid);
-  const play = s.log.find(function (e) { return e.type === 'play' && e.uid === blade.uid; });
-  assert(play && play.cost === 4, 'play 事件记录实付 4 费，供日志显示「6费→4费」');
-  const reduce = s.log.find(function (e) { return e.type === 'costReduce' && e.uid === blade.uid; });
-  assert(reduce && reduce.before === 6 && reduce.after === 4, 'costReduce 事件保留降费前后数值');
+  const reduce = s.log.find(function (e) { return e.type === 'costReduce' && e.uid === drawn.uid; });
+  assert(reduce && reduce.before === 6 && reduce.after === 5, 'costReduce 事件保留降费前后数值');
 }
 
 console.log('测试 12：新手任务让星核猎手退场进预见区');
@@ -301,17 +300,18 @@ console.log('测试 17：卡芙卡进阶要选目标');
   s.players[1].field.push(foe);
 
   const spec = E.describeAdvanceChoice(s, 0, k.uid);
-  assert(spec && spec.kind === 'target', '卡芙卡进阶给出选目标请求');
-  assert(spec.candidates.length === 1 && spec.candidates[0].uid === foe.uid, '候选是敌方角色');
-  assert(spec.allowLeader === true, '也能选敌方牌手');
+  assert(!spec || !spec.candidates || spec.candidates.length === 0,
+    '卡芙卡进阶不再需要选目标');
 
-  E.evolve(s, 0, k.uid, foe.uid);
-  assert(foe.health === 4, '对选中的角色造成 2 点');
-  assert(foe.shock === 1, '并附加 1 层触电');
-  assert(s.players[1].leaderHp === 20, '没打牌手');
+  foe.shock = 2;
+  E.evolve(s, 0, k.uid);
+  // 进阶基础 +1/+1，本体 6→7；敌方角色吃 1 点基础伤害 + 2 层触电结算，共 3 点
+  assert(foe.health === 3, '对所有敌人造成 1 点并结算触电（1+2=3）');
+  assert(foe.shock === 0, '结算后触电层数清空');
+  assert(s.players[1].leaderHp === 19, '敌方牌手也吃到 1 点基础伤害');
 }
 
-console.log('测试 18：不给目标时按候选自动挑，不会默认打脸');
+console.log('测试 18：卡芙卡进阶不传目标也能发动，所有敌人都吃到伤害');
 {
   const s = makeGame([]);
   s.turn = 5;                    // 全局第5回合推到进阶门槛
@@ -325,11 +325,11 @@ console.log('测试 18：不给目标时按候选自动挑，不会默认打脸'
   foe.health = 6; foe.maxHealth = 6;
   s.players[1].field.push(foe);
   E.evolve(s, 0, k.uid);
-  assert(foe.health === 4, '自动挑敌方角色');
-  assert(s.players[1].leaderHp === 20, '牌手没受伤');
+  assert(foe.health === 5, '敌方角色吃到 1 点');
+  assert(s.players[1].leaderHp === 19, '牌手同样吃到 1 点（所有敌人）');
 }
 
-console.log('测试 19：卡芙卡 3/2/2 极速噬血，进阶只给一张言灵减费');
+console.log('测试 19：卡芙卡 3/2/2 极速噬血，打出效果给全体感电并加言灵');
 {
   const s = makeGame([]);
   const k = E.makeCard('kafka');
@@ -338,20 +338,12 @@ console.log('测试 19：卡芙卡 3/2/2 极速噬血，进阶只给一张言灵
     '卡芙卡数值是 3/2/2');
   assert(k.keywords.indexOf('storm') >= 0 && k.keywords.indexOf('lifesteal') >= 0,
     '带极速与噬血');
-  const w1 = E.makeCard('spirit_words');
-  const w2 = E.makeCard('spirit_words');
-  s.players[0].hand.push(w1, w2);
-  const foe = E.makeCard('neutral_scout');
-  foe.health = 6; foe.maxHealth = 6;
-  s.players[1].field.push(foe);
-  s.turn = 5;
-  s.players[0].turnsTaken = 5;
-  s.players[0].evolveEnabled = true;
-  s.players[0].evolveLeft = 2;
-  s.active = 0;
-  E.evolve(s, 0, k.uid, foe.uid);
-  assert(w1.costMod === -1 && w2.costMod === 0, '只有一张言灵费用 -1');
-  assert(foe.health === 4 && foe.shock === 1, '进阶仍造成 2 伤并附加触电');
+  const handBefore = s.players[0].hand.length;
+  E.CARD_DEFS.kafka.onEnterFromHand(s, 0, k);
+  assert(s.players[0].hand.length === handBefore + 1 &&
+    s.players[0].hand.some(function (c) { return c.defId === 'spirit_words'; }),
+    '打出效果将一张言灵加入手牌');
+  assert(s.players[1].leaderShock === 1, '敌方牌手被附加 1 层感电');
 }
 
 console.log('全部通过');
