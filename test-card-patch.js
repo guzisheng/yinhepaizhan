@@ -308,6 +308,7 @@ console.log('费用改动：飞霄/景元 5 费，椒丘进阶检索 5 费');
   assert(E.CARD_DEFS.feixiao.cost === 5, '飞霄 5 费');
   assert(E.CARD_DEFS.jingyuan.cost === 5, '景元 5 费');
   assert(E.CARD_DEFS.jiaqiu.text.indexOf('5费角色卡') >= 0, '椒丘卡面写「5费角色卡」');
+  assert(E.CARD_DEFS.finished_thesis.cost === 5, '论文成稿 5 费');
   const s = makeGame();
   s.turn = 5; s.players[0].turnsTaken = 5; s.players[0].leaderHp = 20;
   s.players[0].deck.push(E.makeCard('himeko'));    // 4 费，不应再被抽
@@ -329,6 +330,12 @@ console.log('条件提示：研究阈值从卡面文本解析');
   assert(E.conditionReady(s, 0, r) === false, '研究进度不足时不提示');
   r.research = 6;
   assert(E.conditionReady(s, 0, r) === true, '研究进度达标时提示');
+
+  // 论文成稿的 x 是间接定义（研究一半上取整），文本解析不到，靠显式 condition
+  const t = give(s, 0, 'finished_thesis');
+  assert(E.conditionReady(s, 0, t) === false, '论文成稿研究不足 7 时不提示');
+  t.research = 7;
+  assert(E.conditionReady(s, 0, t) === true, '论文成稿研究达 7（x≥4）时提示');
 }
 
 console.log('条件提示：协作阈值');

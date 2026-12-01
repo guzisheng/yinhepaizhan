@@ -409,8 +409,10 @@
       id: 'finished_thesis',
       name: '论文成稿',
       type: 'spell',
-      cost: 4,
+      cost: 5,
       keywords: ['research'],
+      // x = 研究进度的一半向上取整；x≥4 即研究进度≥7 时升级为全体伤害
+      condition: { research: 7 },
       text: '对选定敌方角色造成x点伤害，x为本牌研究进度的一半（向上取整）。若x不小于4，改为对所有敌方角色造成x点伤害，对敌方牌手造成2点伤害。',
       needChoice: function () {
         return {
