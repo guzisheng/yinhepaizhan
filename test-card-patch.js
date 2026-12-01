@@ -79,7 +79,16 @@ console.log('补丁 2：飞黄 4/3/1');
   assert(d.cost === 4 && d.attack === 3 && d.health === 1, '飞黄身材 4/3/1');
 }
 
-console.log('补丁 3：景元进阶 x 最大 9');
+console.log('补丁 3：景元进阶 x 为协作一半向下取整，不超过 9');
+{
+  const s = makeGame();
+  const jy = put(s, 0, 'jingyuan');
+  s.players[0].cooperation = 7;
+  unlockEvolve(s, 0);
+  E.evolve(s, 0, jy.uid);
+  const sj = s.players[0].field.find(function (c) { return c.defId === 'shenjun'; });
+  assert(sj && sj.attack === 3, '协作 7 时神君攻击力 3（向下取整）');
+}
 {
   const s = makeGame();
   const jy = put(s, 0, 'jingyuan');
@@ -87,7 +96,7 @@ console.log('补丁 3：景元进阶 x 最大 9');
   unlockEvolve(s, 0);
   E.evolve(s, 0, jy.uid);
   const sj = s.players[0].field.find(function (c) { return c.defId === 'shenjun'; });
-  assert(sj && sj.attack === 9, '神君攻击力封顶 9');
+  assert(sj && sj.attack === 9, '协作 30 时一半 15 仍封顶 9');
 }
 
 console.log('补丁 3b：神君伤害优先分配敌方角色，溢出才打牌手');

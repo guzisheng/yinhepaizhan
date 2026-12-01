@@ -86,7 +86,7 @@
     {
       id: 'jingyuan', name: '神策将军·景元', faction: 'xianzhou', type: 'follower', cost: 4,
       attack: 3, health: 3, traits: ['帝弓七天将', '云上五骁'],
-      text: '打出效果：召唤2个云骑军，抽1张卡，使我方所有角色+1/+1。进阶效果：召唤一个「神君」并使其+x/+0，x为协作数。',
+      text: '打出效果：召唤2个云骑军，抽1张卡，使我方所有角色+1/+1。进阶效果：召唤一个「神君」并使其+x/+0，x为协作数的一半（向下取整，不超过9）。',
       onEnterFromHand: function (s, p) {
         FX.summon(s, p, 'cloudrider', 2);
         FX.draw(s, p, 1);
@@ -96,7 +96,7 @@
         }
       },
       onAdvance: function (s, p) {
-        const x = Math.min(coop(s, p), 9);
+        const x = Math.min(Math.floor(coop(s, p) / 2), 9);
         FX.summon(s, p, 'shenjun', 1, false, function (card) {
           card.attack += x;
         });

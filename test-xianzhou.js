@@ -81,7 +81,7 @@ console.log('测试 5：景元进阶召唤神君并+x/+0');
   E.evolve(s, 0, j.uid);
   const sj = s.players[0].field.find(c => c.defId === 'shenjun');
   assert(!!sj, '进阶召唤神君');
-  assert(sj.attack === 7, '神君攻击力=协作数7（神君入场也+1协作，但x取召唤前协作）');
+  assert(sj.attack === 3, '神君攻击力=协作一半向下取整（7→3）');
 }
 
 console.log('测试 6：素裳协作叠加');
