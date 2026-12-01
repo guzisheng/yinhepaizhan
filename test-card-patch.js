@@ -238,7 +238,7 @@ console.log('补丁 11：卡芙卡打出全体感电+言灵，进阶全体 1 伤
   s.players[1].leaderHp = 20;
   unlockEvolve(s, 0);
   E.evolve(s, 0, k.uid);
-  assert(t.health === 16, '进阶 1 点基础伤害 + 3 层触电结算 = 4 点');
+  assert(t.health === 18, '进阶 1 点基础伤害 + 触电结算固定 1 点 = 2 点');
   assert(t.shock === 0, '结算后层数清零');
   assert(s.players[1].leaderHp === 19, '牌手也吃 1 点基础伤害');
 }
@@ -251,7 +251,22 @@ console.log('补丁 11：卡芙卡打出全体感电+言灵，进阶全体 1 伤
   unlockEvolve(s, 0);
   E.evolve(s, 0, k.uid);
   assert(t.shock === 3, '预见区 > 8 时结算不消耗层数');
-  assert(t.health === 16, '仍然结算 1 + 3 点伤害');
+  assert(t.health === 18, '仍然结算 1 + 1 点伤害');
+}
+
+console.log('补充：触电是负面效果，附加时触发黄泉减费；结算与灼烧/裂伤一致');
+{
+  const s = makeGame();
+  const a = give(s, 0, 'p2_acheron');
+  const t = foe(s, 20);
+  const before = E.effectiveCost(a, 0);
+  E.FX.applyAilment(s, 1, t, 'shock', 1);
+  assert(E.effectiveCost(a, 0) === before - 1, '附加触电算一次负面状态，黄泉费用 -1');
+  // 回合开始结算：3 层触电也只造成 1 点伤害、减 1 层
+  t.shock = 3;
+  const hp = t.health;
+  E.FX.tickAilments(s, 1);
+  assert(t.shock === 2 && t.health === hp - 1, '回合开始固定 1 伤、减 1 层');
 }
 
 console.log('补丁 12：诡弈砂金 / 戏浪沙金身材 2/1/3');

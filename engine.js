@@ -300,7 +300,7 @@
       noLeaderAttack: false,
       shock: 0,
       burn: 0,
-      // 灼烧 / 裂伤：回合开始 1 点伤害、层数 -1；触电仍是每层 1 点、层数 -1
+      // 灼烧 / 裂伤 / 触电：回合开始 1 点伤害、层数 -1（三者都是负面状态）
       wound: 0,
       // 震荡 / 强烈震荡（卡包二）：两层震荡转为强烈震荡，持续一回合
       stagger: 0,
@@ -937,14 +937,13 @@
     return card;
   }
 
-  // 触电：每层 1 点伤害、层数 -1；灼烧 / 裂伤：固定 1 点伤害、层数 -1
+  // 触电 / 灼烧 / 裂伤：都是固定 1 点伤害、层数 -1（三者同为负面状态）。
   function tickAilments(state, player) {
     const side = state.players[player];
     for (const card of side.field.slice()) {
       if (card.shock > 0) {
-        const dmg = card.shock;
         card.shock -= 1;
-        damage(state, player, player, card, dmg);
+        damage(state, player, player, card, 1);
       }
       if (card.health > 0 && card.burn > 0) {
         card.burn -= 1;
@@ -956,9 +955,8 @@
       }
     }
     if (side.leaderShock > 0) {
-      const dmg = side.leaderShock;
       side.leaderShock -= 1;
-      damage(state, player, player, null, dmg);
+      damage(state, player, player, null, 1);
     }
     if (side.leaderBurn > 0) {
       side.leaderBurn -= 1;

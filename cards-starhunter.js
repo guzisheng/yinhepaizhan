@@ -34,7 +34,7 @@
     });
   }
 
-  // 结算目标身上所有持续伤害：触电 / 奥迹每层 1 点，灼烧 / 裂伤固定 1 点。
+  // 结算目标身上所有持续伤害：触电 / 灼烧 / 裂伤固定 1 点，奥迹每层 1 点。
   // keepStacks 时只造成伤害、不消耗层数（卡芙卡进阶：预见区 > 8）。
   function settleAllDots(s, p, target, tp, keepStacks) {
     const side = s.players[tp];
@@ -59,7 +59,7 @@
         target.arcana = 0;
       }
     }
-    if (shock > 0) FX.damage(s, p, tp, target, shock);
+    if (shock > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, 1);
     if (burn > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, 1);
     if (wound > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, 1);
     if (arcana > 0 && (isLeader || target.health > 0)) FX.damage(s, p, tp, target, arcana);

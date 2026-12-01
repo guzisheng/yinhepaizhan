@@ -106,8 +106,9 @@
 
   // 状态效果：卡面角标、牌手 chip、卡牌浮窗、规则目录共用一份文案
   const STATUS_TIP = {
-    burn: { name: '灼烧', text: '回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
-    wound: { name: '裂伤', text: '回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
+    burn: { name: '灼烧', text: '负面效果。回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
+    wound: { name: '裂伤', text: '负面效果。回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
+    shock: { name: '触电', text: '负面效果。回合开始时对附着者造成 1 点伤害，随后减少 1 层。' },
     arcana: { name: '奥迹', text: '回合开始时每层对附着者造成 1 点伤害，随后层数减半（向下取整，至少减少 1 层）。' },
     weakness: { name: '弱点修改', text: '受到的伤害 +1，持续若干回合。' },
     stagger: { name: '震荡', text: '叠加到 2 层时消耗 2 层，使目标进入「强烈震荡」：持续一回合无法攻击，且效果无效。' },
@@ -1076,7 +1077,10 @@
 
     let badges = '';
     if (card.research > 0) badges += '<span class="badge research">研究' + card.research + '</span>';
-    if (card.shock > 0) badges += '<span class="badge shock">触电' + card.shock + '</span>';
+    if (card.shock > 0) {
+      badges += '<span class="badge shock" title="' + escapeHtml(STATUS_TIP.shock.text) +
+        '">触电' + card.shock + '</span>';
+    }
     if (card.burn > 0) {
       badges += '<span class="badge burn" title="' + escapeHtml(STATUS_TIP.burn.text) +
         '">灼烧' + card.burn + '</span>';
@@ -1356,6 +1360,10 @@
       })
       .join('');
     // 牌手身上的持续伤害也做成 chip，和资源同一行
+    if (side.leaderShock > 0) {
+      res += '<span class="res shock" title="' + escapeHtml(STATUS_TIP.shock.text) +
+        '">触电 <b>' + side.leaderShock + '</b></span>';
+    }
     if (side.leaderBurn > 0) {
       res += '<span class="res burn" title="' + escapeHtml(STATUS_TIP.burn.text) +
         '">灼烧 <b>' + side.leaderBurn + '</b></span>';

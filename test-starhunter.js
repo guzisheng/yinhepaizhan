@@ -99,7 +99,7 @@ console.log('测试 6：弱点修改让敌方牌手多受伤');
   assert(s.players[1].leaderHp === hpBefore - 3, '2点伤害 + 弱点修改1 = 3');
 }
 
-console.log('测试 7：触电每层每回合各1点，然后减层');
+console.log('测试 7：触电与灼烧/裂伤一致，每回合固定1点伤害并减1层');
 {
   const s = makeGame([], 10); // 抽牌耗尽即判负，连续两回合要先垫牌库
   const enemy = E.makeCard('neutral_scout'); enemy.health = 10; enemy.maxHealth = 10;
@@ -108,12 +108,12 @@ console.log('测试 7：触电每层每回合各1点，然后减层');
   s.players[0].energy = 0;
   E.endTurn(s);
   assert(enemy.shock === 2, '触电层数减1');
-  assert(enemy.health === 7, '3层造成3点伤害');
+  assert(enemy.health === 9, '3层也只造成1点伤害');
   s.players[1].energy = 0;
   E.endTurn(s);
   E.endTurn(s);
   assert(enemy.shock === 1, '下一次结算再减1层');
-  assert(enemy.health === 5, '2层造成2点伤害');
+  assert(enemy.health === 8, '2层同样只造成1点伤害');
 }
 
 console.log('测试 8：银狼·lv999 被效果入场不能打脸');
@@ -305,8 +305,8 @@ console.log('测试 17：卡芙卡进阶要选目标');
 
   foe.shock = 2;
   E.evolve(s, 0, k.uid);
-  // 进阶基础 +1/+1，本体 6→7；敌方角色吃 1 点基础伤害 + 2 层触电结算，共 3 点
-  assert(foe.health === 3, '对所有敌人造成 1 点并结算触电（1+2=3）');
+  // 触电与灼烧/裂伤一致，结算固定 1 点：1 点基础伤害 + 1 点触电结算 = 2 点
+  assert(foe.health === 4, '对所有敌人造成 1 点并结算触电（1+1=2）');
   assert(foe.shock === 0, '结算后触电层数清空');
   assert(s.players[1].leaderHp === 19, '敌方牌手也吃到 1 点基础伤害');
 }
