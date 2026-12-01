@@ -90,6 +90,29 @@ console.log('补丁 3：景元进阶 x 最大 9');
   assert(sj && sj.attack === 9, '神君攻击力封顶 9');
 }
 
+console.log('补丁 3b：神君伤害优先分配敌方角色，溢出才打牌手');
+{
+  const s = makeGame();
+  const sj = put(s, 0, 'shenjun');
+  sj.attack = 4;
+  const t1 = foe(s, 20);
+  const t2 = foe(s, 20);
+  s.players[1].leaderHp = 20;
+  E.CARD_DEFS.shenjun.onTurnEnd(s, 0, sj);
+  assert(t1.health === 18 && t2.health === 18, '4 点平均分配给 2 个敌方角色');
+  assert(s.players[1].leaderHp === 20, '角色还活着时牌手不受伤');
+}
+{
+  const s = makeGame();
+  const sj = put(s, 0, 'shenjun');
+  sj.attack = 9;
+  const t1 = foe(s, 2);
+  s.players[1].leaderHp = 20;
+  E.CARD_DEFS.shenjun.onTurnEnd(s, 0, sj);
+  assert(E.findCard(s, t1.uid) === null || t1.health <= 0, '角色被打死');
+  assert(s.players[1].leaderHp === 13, '剩余 7 点伤害溢出到敌方牌手');
+}
+
 console.log('补丁 4：大黑塔研究≥8 进阶不消耗次数');
 {
   const s = makeGame();

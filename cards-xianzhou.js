@@ -105,10 +105,10 @@
     {
       id: 'shenjun', token: true, name: '神君', faction: 'xianzhou', type: 'follower', cost: 10,
       attack: 0, health: 1, traits: ['召唤物', '威灵'],
-      text: '回合结束时消失，对所有敌方角色和敌方牌手分配x点伤害，x为本牌的攻击力。',
+      text: '回合结束时消失，分配x点伤害（优先分配敌方角色，溢出才到敌方牌手），x为本牌的攻击力。',
       onTurnEnd: function (s, p, card) {
         const x = card.attack;
-        FX.distributeDamage(s, p, x, true);
+        FX.distributeDamage(s, p, x, true, true);
         FX.destroy(s, p, card.uid);
       }
     },
